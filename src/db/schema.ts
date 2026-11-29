@@ -1,0 +1,426 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const pk = () => uuid("id").primaryKey().defaultRandom();
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+const createdAt = () => ts("created_at").notNull().defaultNow();
+const userRef = () =>
+  uuid("user_id")
+    .notNull()
+    .references(() => profiles.id, { onDelete: "cascade" });
+
+/* ───────── Identity ───────── */
+
+export const profiles = pgTable("profiles", {
+  id: pk(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  fullName: text("full_name").notNull(),
+  avatarUrl: text("avatar_url"),
+  timezone: text("timezone").notNull().default("UTC"),
+  createdAt: createdAt(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: pk(),
+    userId: userRef(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: ts("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+export const passwordResetTokens = pgTable(
+  "password_reset_tokens",
+  {
+    id: pk(),
+    userId: userRef(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("prt_user_idx").on(t.userId)],
+);
+
+export const userSettings = pgTable("user_settings", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  weekStart: integer("week_start").notNull().default(1),
+  theme: text("theme").notNull().default("dark"),
+  notifyDaily: boolean("notify_daily").notNull().default(true),
+  notifyHabits: boolean("notify_habits").notNull().default(true),
+  notifyGoals: boolean("notify_goals").notNull().default(true),
+  notifyRoutine: boolean("notify_routine").notNull().default(true),
+  notifyWeekly: boolean("notify_weekly").notNull().default(true),
+  notifyMissed: boolean("notify_missed").notNull().default(true),
+  browserNotifications: boolean("browser_notifications").notNull().default(false),
+  dailyReminderTime: text("daily_reminder_time").notNull().default("20:00"),
+  aiUsesData: boolean("ai_uses_data").notNull().default(true),
+  aiIncludesJournal: boolean("ai_includes_journal").notNull().default(false),
+  scoreWeights: jsonb("score_weights")
+    .$type<Record<string, number>>()
+    .notNull()
+    .default({ habits: 35, routine: 20, focus: 15, reflection: 15, badHabits: 15 }),
+  focusTargetMinutes: integer("focus_target_minutes").notNull().default(60),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/* ───────── Routines ───────── */
+
+export const routines = pgTable(
+  "routines",
+  {
+    id: pk(),
+    userId: userRef(),
+    name: text("name").notNull(),
+    period: text("period").notNull().default("custom"), // morning | afternoon | evening | night | custom
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("routines_user_idx").on(t.userId),
+    check("routines_period_chk", sql`${t.period} in ('morning','afternoon','evening','night','custom')`),
+  ],
+);
+
+export const routineItems = pgTable(
+  "routine_items",
+  {
+    id: pk(),
+    routineId: uuid("routine_id")
+      .notNull()
+      .references(() => routines.id, { onDelete: "cascade" }),
+    userId: userRef(),
+    title: text("title").notNull(),
+    startTime: text("start_time").notNull().default("08:00"),
+    durationMin: integer("duration_min").notNull().default(15),
+    priority: text("priority").notNull().default("medium"),
+    reminder: boolean("reminder").notNull().default(false),
+    recurrence: text("recurrence").notNull().default("daily"),
+    recurDays: integer("recur_days").array().notNull().default(sql`'{0,1,2,3,4,5,6}'::int[]`),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("routine_items_user_idx").on(t.userId),
+    index("routine_items_routine_idx").on(t.routineId),
+    check("routine_items_priority_chk", sql`${t.priority} in ('low','medium','high')`),
+    check("routine_items_duration_chk", sql`${t.durationMin} between 1 and 1440`),
+  ],
+);
+
+export const routineLogs = pgTable(
+  "routine_logs",
+  {
+    id: pk(),
+    userId: userRef(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => routineItems.id, { onDelete: "cascade" }),
+    logDate: date("log_date", { mode: "string" }).notNull(),
+    completedAt: ts("completed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("routine_logs_item_date_uq").on(t.itemId, t.logDate),
+    index("routine_logs_user_date_idx").on(t.userId, t.logDate),
+  ],
+);
+
+/* ───────── Habits ───────── */
+
+export const habits = pgTable(
+  "habits",
+  {
+    id: pk(),
+    userId: userRef(),
+    name: text("name").notNull(),
+    description: text("description"),
+    category: text("category").notNull().default("General"),
+    frequency: text("frequency").notNull().default("daily"), // daily | weekly
+    targetCount: integer("target_count").notNull().default(1),
+    unit: text("unit"),
+    reminderTime: text("reminder_time"),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    archived: boolean("archived").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("habits_user_idx").on(t.userId),
+    check("habits_frequency_chk", sql`${t.frequency} in ('daily','weekly')`),
+    check("habits_target_chk", sql`${t.targetCount} between 1 and 1000`),
+  ],
+);
+
+export const habitLogs = pgTable(
+  "habit_logs",
+  {
+    id: pk(),
+    userId: userRef(),
+    habitId: uuid("habit_id")
+      .notNull()
+      .references(() => habits.id, { onDelete: "cascade" }),
+    logDate: date("log_date", { mode: "string" }).notNull(),
+    count: integer("count").notNull().default(1),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("habit_logs_habit_date_uq").on(t.habitId, t.logDate),
+    index("habit_logs_user_date_idx").on(t.userId, t.logDate),
+  ],
+);
+
+/* ───────── Bad habits ───────── */
+
+export const badHabits = pgTable(
+  "bad_habits",
+  {
+    id: pk(),
+    userId: userRef(),
+    name: text("name").notNull(),
+    description: text("description"),
+    triggers: jsonb("triggers").$type<string[]>().notNull().default([]),
+    replacement: text("replacement"),
+    why: text("why"),
+    trackingSince: date("tracking_since", { mode: "string" }).notNull(),
+    archived: boolean("archived").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("bad_habits_user_idx").on(t.userId)],
+);
+
+export const badHabitIncidents = pgTable(
+  "bad_habit_incidents",
+  {
+    id: pk(),
+    userId: userRef(),
+    badHabitId: uuid("bad_habit_id")
+      .notNull()
+      .references(() => badHabits.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("incident"), // incident | resisted
+    occurredAt: ts("occurred_at").notNull().defaultNow(),
+    trigger: text("trigger"),
+    emotion: text("emotion"),
+    intensity: integer("intensity"),
+    durationMin: integer("duration_min"),
+    notes: text("notes"),
+    recoveryNote: text("recovery_note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("bhi_user_time_idx").on(t.userId, t.occurredAt),
+    index("bhi_habit_idx").on(t.badHabitId),
+    check("bhi_kind_chk", sql`${t.kind} in ('incident','resisted')`),
+  ],
+);
+
+/* ───────── Goals ───────── */
+
+export const goals = pgTable(
+  "goals",
+  {
+    id: pk(),
+    userId: userRef(),
+    title: text("title").notNull(),
+    description: text("description"),
+    category: text("category").notNull().default("Personal development"),
+    horizon: text("horizon").notNull().default("medium"), // short | medium | long
+    targetDate: date("target_date", { mode: "string" }),
+    priority: text("priority").notNull().default("medium"),
+    status: text("status").notNull().default("active"), // active | paused | completed | abandoned
+    progress: integer("progress").notNull().default(0),
+    actionPlan: text("action_plan"),
+    completedAt: ts("completed_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("goals_user_idx").on(t.userId),
+    check("goals_progress_chk", sql`${t.progress} between 0 and 100`),
+    check("goals_horizon_chk", sql`${t.horizon} in ('short','medium','long')`),
+    check("goals_status_chk", sql`${t.status} in ('active','paused','completed','abandoned')`),
+  ],
+);
+
+export const goalMilestones = pgTable(
+  "goal_milestones",
+  {
+    id: pk(),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    userId: userRef(),
+    title: text("title").notNull(),
+    dueDate: date("due_date", { mode: "string" }),
+    completed: boolean("completed").notNull().default(false),
+    completedAt: ts("completed_at"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("milestones_goal_idx").on(t.goalId), index("milestones_user_idx").on(t.userId)],
+);
+
+export const futureVision = pgTable("future_vision", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  oneYear: text("one_year").notNull().default(""),
+  threeYears: text("three_years").notNull().default(""),
+  fiveYears: text("five_years").notNull().default(""),
+  person: text("person").notNull().default(""),
+  habitsDevelop: text("habits_develop").notNull().default(""),
+  habitsEliminate: text("habits_eliminate").notNull().default(""),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/* ───────── Tasks & focus ───────── */
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: pk(),
+    userId: userRef(),
+    title: text("title").notNull(),
+    notes: text("notes"),
+    listName: text("list_name").notNull().default("Inbox"),
+    priority: text("priority").notNull().default("medium"),
+    status: text("status").notNull().default("todo"), // todo | done
+    dueDate: date("due_date", { mode: "string" }),
+    goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
+    completedAt: ts("completed_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("tasks_user_status_idx").on(t.userId, t.status),
+    check("tasks_priority_chk", sql`${t.priority} in ('low','medium','high')`),
+    check("tasks_status_chk", sql`${t.status} in ('todo','done')`),
+  ],
+);
+
+export const focusSessions = pgTable(
+  "focus_sessions",
+  {
+    id: pk(),
+    userId: userRef(),
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    mode: text("mode").notNull().default("pomodoro"), // pomodoro | deep_work | custom
+    label: text("label"),
+    plannedMinutes: integer("planned_minutes").notNull(),
+    actualMinutes: integer("actual_minutes").notNull(),
+    distractions: integer("distractions").notNull().default(0),
+    completed: boolean("completed").notNull().default(true),
+    notes: text("notes"),
+    startedAt: ts("started_at").notNull().defaultNow(),
+    endedAt: ts("ended_at").notNull().defaultNow(),
+  },
+  (t) => [index("focus_user_started_idx").on(t.userId, t.startedAt)],
+);
+
+/* ───────── Journal & mood ───────── */
+
+export const journalEntries = pgTable(
+  "journal_entries",
+  {
+    id: pk(),
+    userId: userRef(),
+    entryDate: date("entry_date", { mode: "string" }).notNull(),
+    mood: integer("mood"),
+    morningIntention: text("morning_intention"),
+    eveningReflection: text("evening_reflection"),
+    accomplished: text("accomplished"),
+    gratitude: text("gratitude"),
+    wins: text("wins"),
+    lessons: text("lessons"),
+    challenges: text("challenges"),
+    tomorrowPriorities: text("tomorrow_priorities"),
+    didWell: text("did_well"),
+    improve: text("improve"),
+    wastedTime: text("wasted_time"),
+    followedRoutine: text("followed_routine"), // yes | partly | no
+    doDifferently: text("do_differently"),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("journal_user_date_uq").on(t.userId, t.entryDate),
+    check("journal_mood_chk", sql`${t.mood} is null or ${t.mood} between 1 and 5`),
+  ],
+);
+
+export const moodLogs = pgTable(
+  "mood_logs",
+  {
+    id: pk(),
+    userId: userRef(),
+    logDate: date("log_date", { mode: "string" }).notNull(),
+    mood: integer("mood").notNull(),
+    energy: integer("energy"),
+    note: text("note"),
+    loggedAt: ts("logged_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("mood_user_date_idx").on(t.userId, t.logDate),
+    check("mood_value_chk", sql`${t.mood} between 1 and 5`),
+  ],
+);
+
+/* ───────── Gamification & notifications ───────── */
+
+export const achievements = pgTable("achievements", {
+  id: pk(),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull().default("award"),
+  xpReward: integer("xp_reward").notNull().default(50),
+  createdAt: createdAt(),
+});
+
+export const userAchievements = pgTable(
+  "user_achievements",
+  {
+    id: pk(),
+    userId: userRef(),
+    achievementId: uuid("achievement_id")
+      .notNull()
+      .references(() => achievements.id, { onDelete: "cascade" }),
+    unlockedAt: ts("unlocked_at").notNull().defaultNow(),
+  },
+  (t) => [unique("user_achievements_uq").on(t.userId, t.achievementId)],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: pk(),
+    userId: userRef(),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    link: text("link"),
+    dedupeKey: text("dedupe_key").notNull(),
+    readAt: ts("read_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("notifications_dedupe_uq").on(t.userId, t.dedupeKey),
+    index("notifications_user_idx").on(t.userId, t.createdAt),
+  ],
+);

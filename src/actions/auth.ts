@@ -1,0 +1,86 @@
+"use server";
+
+import { and, eq, gt, isNull } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/db";
+import { passwordResetTokens, profiles, sessions, userSettings } from "@/db/schema";
+import type { Res } from "@/lib/action";
+import { createSession, destroySession, hashPassword, randomToken, sha256, verifyPassword } from "@/lib/auth";
+import { isValidTz } from "@/lib/dates";
+import { seedSampleData } from "@/lib/seed";
+import { bool, str } from "@/lib/validators";
+
+const password = z.string({ error: "Password is required" }).min(8, "Password must be at least 8 characters").max(200);
+const email = z.string().trim().toLowerCase().email("Enter a valid email address").max(200);
+
+const msg = (e: unknown) => (e instanceof z.ZodError ? e.issues[0]?.message ?? "Invalid input" : "Something went wrong. Please try again.");
+
+export async function signup(input: unknown): Promise<Res> {
+  try {
+    const d = z
+      .object({ name: str(80, "Name"), email, password, timezone: z.string().optional(), sample: bool })
+      .parse(input);
+    const [exists] = await db.select({ id: profiles.id }).from(profiles).where(eq(profiles.email, d.email)).limit(1);
+    if (exists) return { ok: false, error: "An account with this email already exists. Try signing in." };
+    const tz = d.timezone && isValidTz(d.timezone) ? d.timezone : "UTC";
+    const [p] = await db.insert(profiles).values({ email: d.email, fullName: d.name, passwordHash: await hashPassword(d.password), timezone: tz }).returning();
+    await db.insert(userSettings).values({ userId: p.id }).onConflictDoNothing();
+    if (d.sample) await seedSampleData(p.id, tz);
+    await createSession(p.id);
+    return { ok: true };
+  } catch (e) {
+    console.error("[signup]", e);
+    return { ok: false, error: msg(e) };
+  }
+}
+
+export async function login(input: unknown): Promise<Res> {
+  try {
+    const d = z.object({ email, password: z.string().min(1, "Password is required") }).parse(input);
+    const [p] = await db.select().from(profiles).where(eq(profiles.email, d.email)).limit(1);
+    const valid = await verifyPassword(d.password, p?.passwordHash ?? "scrypt$00$00");
+    if (!p || !valid) return { ok: false, error: "Invalid email or password." };
+    await createSession(p.id);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: msg(e) };
+  }
+}
+
+export async function logout() {
+  await destroySession();
+  redirect("/login");
+}
+
+export async function forgotPassword(input: unknown): Promise<Res<{ link: string | null }>> {
+  try {
+    const d = z.object({ email }).parse(input);
+    const [p] = await db.select({ id: profiles.id }).from(profiles).where(eq(profiles.email, d.email)).limit(1);
+    if (!p) return { ok: true, data: { link: null } };
+    const token = randomToken();
+    await db.insert(passwordResetTokens).values({ userId: p.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 3600000) });
+    // No email provider is configured in this deployment, so the one-time link is returned to the UI.
+    return { ok: true, data: { link: `/reset-password?token=${token}` } };
+  } catch (e) {
+    return { ok: false, error: msg(e) };
+  }
+}
+
+export async function resetPassword(input: unknown): Promise<Res> {
+  try {
+    const d = z.object({ token: z.string().min(10, "Reset link is invalid"), password }).parse(input);
+    const [t] = await db
+      .select()
+      .from(passwordResetTokens)
+      .where(and(eq(passwordResetTokens.tokenHash, sha256(d.token)), isNull(passwordResetTokens.usedAt), gt(passwordResetTokens.expiresAt, new Date())))
+      .limit(1);
+    if (!t) return { ok: false, error: "This reset link is invalid or has expired. Request a new one." };
+    await db.update(profiles).set({ passwordHash: await hashPassword(d.password), updatedAt: new Date() }).where(eq(profiles.id, t.userId));
+    await db.update(passwordResetTokens).set({ usedAt: new Date() }).where(eq(passwordResetTokens.id, t.id));
+    await db.delete(sessions).where(eq(sessions.userId, t.userId));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: msg(e) };
+  }
+}
