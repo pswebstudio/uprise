@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -422,5 +423,49 @@ export const notifications = pgTable(
   (t) => [
     unique("notifications_dedupe_uq").on(t.userId, t.dedupeKey),
     index("notifications_user_idx").on(t.userId, t.createdAt),
+  ],
+);
+
+/* ───────── Share investments ───────── */
+
+export const shareHoldings = pgTable(
+  "share_holdings",
+  {
+    id: pk(),
+    userId: userRef(),
+    symbol: text("symbol").notNull(),
+    companyName: text("company_name").notNull(),
+    currentPrice: doublePrecision("current_price"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("share_holdings_user_symbol_uq").on(t.userId, t.symbol),
+    index("share_holdings_user_idx").on(t.userId),
+  ],
+);
+
+export const shareTransactions = pgTable(
+  "share_transactions",
+  {
+    id: pk(),
+    userId: userRef(),
+    holdingId: uuid("holding_id")
+      .notNull()
+      .references(() => shareHoldings.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // buy | sell
+    quantity: doublePrecision("quantity").notNull(),
+    price: doublePrecision("price").notNull(),
+    tradeDate: date("trade_date", { mode: "string" }).notNull(),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("share_tx_user_idx").on(t.userId),
+    index("share_tx_holding_idx").on(t.holdingId),
+    check("share_tx_type_chk", sql`${t.type} in ('buy','sell')`),
+    check("share_tx_qty_chk", sql`${t.quantity} > 0`),
+    check("share_tx_price_chk", sql`${t.price} >= 0`),
   ],
 );

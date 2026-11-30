@@ -22,6 +22,7 @@ import {
   Sun,
   Target,
   Timer,
+  TrendingUp,
   Trophy,
   X,
 } from "lucide-react";
@@ -35,6 +36,7 @@ const NAV = [
   { href: "/habits", label: "Habits", icon: Repeat },
   { href: "/bad-habits", label: "Break Bad Habits", icon: ShieldBan },
   { href: "/goals", label: "Goals & Future Vision", icon: Target, also: ["/vision"] },
+  { href: "/investments", label: "Share Investments", icon: TrendingUp },
   { href: "/focus", label: "Tasks & Focus", icon: Timer },
   { href: "/journal", label: "Journal", icon: BookOpen },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
