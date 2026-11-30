@@ -469,3 +469,25 @@ export const shareTransactions = pgTable(
     check("share_tx_price_chk", sql`${t.price} >= 0`),
   ],
 );
+
+/* ───────── Daily cash flow ───────── */
+
+export const cashFlowEntries = pgTable(
+  "cash_flow_entries",
+  {
+    id: pk(),
+    userId: userRef(),
+    entryDate: date("entry_date", { mode: "string" }).notNull(),
+    type: text("type").notNull(), // income | expense
+    category: text("category").notNull().default("General"),
+    amount: doublePrecision("amount").notNull(),
+    description: text("description").notNull(),
+    paymentMethod: text("payment_method"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("cash_flow_user_date_idx").on(t.userId, t.entryDate),
+    check("cash_flow_type_chk", sql`${t.type} in ('income','expense')`),
+    check("cash_flow_amount_chk", sql`${t.amount} > 0`),
+  ],
+);
