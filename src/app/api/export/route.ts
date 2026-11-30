@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db } from "@/db";
+import { batchQueries, db } from "@/db";
 import {
   achievements,
   badHabitIncidents,
@@ -27,25 +27,25 @@ export async function GET() {
   const user = await getUser();
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const id = user.id;
-  const [r, ri, rl, h, hl, bh, bhi, g, gm, fv, t, fs, je, ml, ua, n, ach] = await Promise.all([
-    db.select().from(routines).where(eq(routines.userId, id)),
-    db.select().from(routineItems).where(eq(routineItems.userId, id)),
-    db.select().from(routineLogs).where(eq(routineLogs.userId, id)),
-    db.select().from(habits).where(eq(habits.userId, id)),
-    db.select().from(habitLogs).where(eq(habitLogs.userId, id)),
-    db.select().from(badHabits).where(eq(badHabits.userId, id)),
-    db.select().from(badHabitIncidents).where(eq(badHabitIncidents.userId, id)),
-    db.select().from(goals).where(eq(goals.userId, id)),
-    db.select().from(goalMilestones).where(eq(goalMilestones.userId, id)),
-    db.select().from(futureVision).where(eq(futureVision.userId, id)),
-    db.select().from(tasks).where(eq(tasks.userId, id)),
-    db.select().from(focusSessions).where(eq(focusSessions.userId, id)),
-    db.select().from(journalEntries).where(eq(journalEntries.userId, id)),
-    db.select().from(moodLogs).where(eq(moodLogs.userId, id)),
-    db.select().from(userAchievements).where(eq(userAchievements.userId, id)),
-    db.select().from(notifications).where(eq(notifications.userId, id)),
-    db.select().from(achievements),
-  ]);
+  const [r, ri, rl, h, hl, bh, bhi, g, gm, fv, t, fs, je, ml, ua, n, ach] = await batchQueries([
+    () => db.select().from(routines).where(eq(routines.userId, id)),
+    () => db.select().from(routineItems).where(eq(routineItems.userId, id)),
+    () => db.select().from(routineLogs).where(eq(routineLogs.userId, id)),
+    () => db.select().from(habits).where(eq(habits.userId, id)),
+    () => db.select().from(habitLogs).where(eq(habitLogs.userId, id)),
+    () => db.select().from(badHabits).where(eq(badHabits.userId, id)),
+    () => db.select().from(badHabitIncidents).where(eq(badHabitIncidents.userId, id)),
+    () => db.select().from(goals).where(eq(goals.userId, id)),
+    () => db.select().from(goalMilestones).where(eq(goalMilestones.userId, id)),
+    () => db.select().from(futureVision).where(eq(futureVision.userId, id)),
+    () => db.select().from(tasks).where(eq(tasks.userId, id)),
+    () => db.select().from(focusSessions).where(eq(focusSessions.userId, id)),
+    () => db.select().from(journalEntries).where(eq(journalEntries.userId, id)),
+    () => db.select().from(moodLogs).where(eq(moodLogs.userId, id)),
+    () => db.select().from(userAchievements).where(eq(userAchievements.userId, id)),
+    () => db.select().from(notifications).where(eq(notifications.userId, id)),
+    () => db.select().from(achievements),
+  ] as const);
   const payload = {
     exportedAt: new Date().toISOString(),
     profile: { email: user.email, fullName: user.fullName, timezone: user.timezone },

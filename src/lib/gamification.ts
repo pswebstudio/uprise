@@ -1,5 +1,5 @@
 import { and, count, eq, sum } from "drizzle-orm";
-import { db } from "@/db";
+import { batchQueries, db } from "@/db";
 import {
   achievements,
   badHabitIncidents,
@@ -19,21 +19,22 @@ import { avgPct, badStats, consistencySeries, overallStreak, periodProductivity 
 
 export async function lifetimeCounts(userId: string) {
   const n = async (q: Promise<{ n: number }[]>) => (await q)[0]?.n ?? 0;
-  const [checkins, routine, tasksDone, journal, resisted, milestones, goalsDone, focus, ach] = await Promise.all([
-    n(db.select({ n: count() }).from(habitLogs).where(eq(habitLogs.userId, userId))),
-    n(db.select({ n: count() }).from(routineLogs).where(eq(routineLogs.userId, userId))),
-    n(db.select({ n: count() }).from(tasks).where(and(eq(tasks.userId, userId), eq(tasks.status, "done")))),
-    n(db.select({ n: count() }).from(journalEntries).where(eq(journalEntries.userId, userId))),
-    n(db.select({ n: count() }).from(badHabitIncidents).where(and(eq(badHabitIncidents.userId, userId), eq(badHabitIncidents.kind, "resisted")))),
-    n(db.select({ n: count() }).from(goalMilestones).where(and(eq(goalMilestones.userId, userId), eq(goalMilestones.completed, true)))),
-    n(db.select({ n: count() }).from(goals).where(and(eq(goals.userId, userId), eq(goals.status, "completed")))),
-    db.select({ s: sum(focusSessions.actualMinutes) }).from(focusSessions).where(eq(focusSessions.userId, userId)),
-    db
-      .select({ s: sum(achievements.xpReward) })
-      .from(userAchievements)
-      .innerJoin(achievements, eq(userAchievements.achievementId, achievements.id))
-      .where(eq(userAchievements.userId, userId)),
-  ]);
+  const [checkins, routine, tasksDone, journal, resisted, milestones, goalsDone, focus, ach] = await batchQueries([
+    () => n(db.select({ n: count() }).from(habitLogs).where(eq(habitLogs.userId, userId))),
+    () => n(db.select({ n: count() }).from(routineLogs).where(eq(routineLogs.userId, userId))),
+    () => n(db.select({ n: count() }).from(tasks).where(and(eq(tasks.userId, userId), eq(tasks.status, "done")))),
+    () => n(db.select({ n: count() }).from(journalEntries).where(eq(journalEntries.userId, userId))),
+    () => n(db.select({ n: count() }).from(badHabitIncidents).where(and(eq(badHabitIncidents.userId, userId), eq(badHabitIncidents.kind, "resisted")))),
+    () => n(db.select({ n: count() }).from(goalMilestones).where(and(eq(goalMilestones.userId, userId), eq(goalMilestones.completed, true)))),
+    () => n(db.select({ n: count() }).from(goals).where(and(eq(goals.userId, userId), eq(goals.status, "completed")))),
+    () => db.select({ s: sum(focusSessions.actualMinutes) }).from(focusSessions).where(eq(focusSessions.userId, userId)),
+    () =>
+      db
+        .select({ s: sum(achievements.xpReward) })
+        .from(userAchievements)
+        .innerJoin(achievements, eq(userAchievements.achievementId, achievements.id))
+        .where(eq(userAchievements.userId, userId)),
+  ] as const);
   return {
     checkins,
     routine,

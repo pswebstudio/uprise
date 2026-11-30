@@ -1,5 +1,5 @@
 import { and, asc, eq, gte } from "drizzle-orm";
-import { db } from "@/db";
+import { batchQueries, db } from "@/db";
 import {
   badHabitIncidents,
   badHabits,
@@ -49,21 +49,21 @@ export async function loadSnapshot(user: SessionUser, days = 400) {
     focusRows,
     journalRows,
     moodRows,
-  ] = await Promise.all([
-    db.select().from(habits).where(eq(habits.userId, uid)).orderBy(asc(habits.createdAt)),
-    db.select().from(habitLogs).where(and(eq(habitLogs.userId, uid), gte(habitLogs.logDate, from))),
-    db.select().from(routines).where(eq(routines.userId, uid)).orderBy(asc(routines.sortOrder), asc(routines.createdAt)),
-    db.select().from(routineItems).where(eq(routineItems.userId, uid)).orderBy(asc(routineItems.sortOrder), asc(routineItems.startTime)),
-    db.select().from(routineLogs).where(and(eq(routineLogs.userId, uid), gte(routineLogs.logDate, from))),
-    db.select().from(badHabits).where(eq(badHabits.userId, uid)).orderBy(asc(badHabits.createdAt)),
-    db.select().from(badHabitIncidents).where(eq(badHabitIncidents.userId, uid)).orderBy(asc(badHabitIncidents.occurredAt)),
-    db.select().from(goals).where(eq(goals.userId, uid)).orderBy(asc(goals.createdAt)),
-    db.select().from(goalMilestones).where(eq(goalMilestones.userId, uid)).orderBy(asc(goalMilestones.sortOrder), asc(goalMilestones.createdAt)),
-    db.select().from(tasks).where(eq(tasks.userId, uid)).orderBy(asc(tasks.createdAt)),
-    db.select().from(focusSessions).where(and(eq(focusSessions.userId, uid), gte(focusSessions.startedAt, fromTs))).orderBy(asc(focusSessions.startedAt)),
-    db.select().from(journalEntries).where(and(eq(journalEntries.userId, uid), gte(journalEntries.entryDate, from))).orderBy(asc(journalEntries.entryDate)),
-    db.select().from(moodLogs).where(and(eq(moodLogs.userId, uid), gte(moodLogs.logDate, from))).orderBy(asc(moodLogs.loggedAt)),
-  ]);
+  ] = await batchQueries([
+    () => db.select().from(habits).where(eq(habits.userId, uid)).orderBy(asc(habits.createdAt)),
+    () => db.select().from(habitLogs).where(and(eq(habitLogs.userId, uid), gte(habitLogs.logDate, from))),
+    () => db.select().from(routines).where(eq(routines.userId, uid)).orderBy(asc(routines.sortOrder), asc(routines.createdAt)),
+    () => db.select().from(routineItems).where(eq(routineItems.userId, uid)).orderBy(asc(routineItems.sortOrder), asc(routineItems.startTime)),
+    () => db.select().from(routineLogs).where(and(eq(routineLogs.userId, uid), gte(routineLogs.logDate, from))),
+    () => db.select().from(badHabits).where(eq(badHabits.userId, uid)).orderBy(asc(badHabits.createdAt)),
+    () => db.select().from(badHabitIncidents).where(eq(badHabitIncidents.userId, uid)).orderBy(asc(badHabitIncidents.occurredAt)),
+    () => db.select().from(goals).where(eq(goals.userId, uid)).orderBy(asc(goals.createdAt)),
+    () => db.select().from(goalMilestones).where(eq(goalMilestones.userId, uid)).orderBy(asc(goalMilestones.sortOrder), asc(goalMilestones.createdAt)),
+    () => db.select().from(tasks).where(eq(tasks.userId, uid)).orderBy(asc(tasks.createdAt)),
+    () => db.select().from(focusSessions).where(and(eq(focusSessions.userId, uid), gte(focusSessions.startedAt, fromTs))).orderBy(asc(focusSessions.startedAt)),
+    () => db.select().from(journalEntries).where(and(eq(journalEntries.userId, uid), gte(journalEntries.entryDate, from))).orderBy(asc(journalEntries.entryDate)),
+    () => db.select().from(moodLogs).where(and(eq(moodLogs.userId, uid), gte(moodLogs.logDate, from))).orderBy(asc(moodLogs.loggedAt)),
+  ] as const);
 
   return {
     user,

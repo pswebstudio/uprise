@@ -49,7 +49,10 @@ export async function createSession(userId: string) {
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
   await db.insert(sessions).values({ userId, tokenHash: sha256(token), expiresAt });
   const h = await headers();
-  const secure = h.get("x-forwarded-proto") === "https";
+  const proto = h.get("x-forwarded-proto");
+  const host = h.get("host") ?? "";
+  const isLocalHost = host.startsWith("localhost") || host.startsWith("127.0.0.1");
+  const secure = proto ? proto === "https" : process.env.NODE_ENV === "production" && !isLocalHost;
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",

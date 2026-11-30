@@ -68,9 +68,12 @@ function Bell_({ browser }: { browser: boolean }) {
   }, [browser]);
 
   useEffect(() => {
-    load();
+    const initial = setTimeout(load, 800);
     const t = setInterval(load, 60000);
-    return () => clearInterval(t);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(t);
+    };
   }, [load]);
 
   useEffect(() => {

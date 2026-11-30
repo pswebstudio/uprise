@@ -1,8 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import { AlertTriangle } from "lucide-react";
 
-export default function Error({ reset }: { error: Error; reset: () => void }) {
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    console.error("[app:error]", error);
+  }, [error]);
+
   return (
     <div className="card mx-auto mt-16 max-w-md p-8 text-center">
       <AlertTriangle className="mx-auto mb-3 text-warn" />

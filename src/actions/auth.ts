@@ -44,6 +44,7 @@ export async function login(input: unknown): Promise<Res> {
     await createSession(p.id);
     return { ok: true };
   } catch (e) {
+    console.error("[login]", e);
     return { ok: false, error: msg(e) };
   }
 }
@@ -63,6 +64,7 @@ export async function forgotPassword(input: unknown): Promise<Res<{ link: string
     // No email provider is configured in this deployment, so the one-time link is returned to the UI.
     return { ok: true, data: { link: `/reset-password?token=${token}` } };
   } catch (e) {
+    console.error("[forgotPassword]", e);
     return { ok: false, error: msg(e) };
   }
 }
@@ -81,6 +83,7 @@ export async function resetPassword(input: unknown): Promise<Res> {
     await db.delete(sessions).where(eq(sessions.userId, t.userId));
     return { ok: true };
   } catch (e) {
+    console.error("[resetPassword]", e);
     return { ok: false, error: msg(e) };
   }
 }

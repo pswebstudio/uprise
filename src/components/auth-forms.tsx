@@ -18,7 +18,6 @@ export function LoginForm() {
         const d = formToObject(e.currentTarget);
         run(() => login(d), undefined, () => {
           router.push("/dashboard");
-          router.refresh();
         });
       }}
     >
@@ -52,7 +51,6 @@ export function SignupForm() {
         const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         run(() => signup({ ...d, timezone }), "Welcome to Habit Pulse", () => {
           router.push("/dashboard");
-          router.refresh();
         });
       }}
     >
