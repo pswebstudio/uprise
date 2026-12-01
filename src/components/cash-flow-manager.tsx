@@ -22,9 +22,9 @@ const EXPENSE_CATEGORIES = ["Food", "Transport", "Bills", "Rent", "Shopping", "H
 const PAYMENT_METHODS = ["Bank / UPI", "Card", "Cash", "Other"];
 
 const money = (n: number) =>
-  n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const signedMoney = (n: number) => `${n >= 0 ? "+" : "-"}$${money(Math.abs(n))}`;
+const signedMoney = (n: number) => `${n >= 0 ? "+" : "-"}₹${money(Math.abs(n))}`;
 
 export function CashFlowManager({
   entries,
@@ -98,12 +98,12 @@ export function CashFlowManager({
         <Stat
           label="Today's net"
           value={signedMoney(stats.todayNet)}
-          sub={`+$${money(stats.todayIn)} in · -$${money(stats.todayOut)} out`}
+          sub={`+₹${money(stats.todayIn)} in · -₹${money(stats.todayOut)} out`}
           icon={Wallet}
           tone={stats.todayNet >= 0 ? "accent" : "danger"}
         />
-        <Stat label="This month income" value={`+$${money(stats.monthIn)}`} sub="Month to date" icon={ArrowUpRight} tone="accent" />
-        <Stat label="This month expenses" value={`-$${money(stats.monthOut)}`} sub="Month to date" icon={ArrowDownLeft} tone="warn" />
+        <Stat label="This month income" value={`+₹${money(stats.monthIn)}`} sub="Month to date" icon={ArrowUpRight} tone="accent" />
+        <Stat label="This month expenses" value={`-₹${money(stats.monthOut)}`} sub="Month to date" icon={ArrowDownLeft} tone="warn" />
         <Stat
           label="Monthly net cash flow"
           value={signedMoney(stats.monthNet)}
@@ -176,7 +176,7 @@ export function CashFlowManager({
                           </div>
                           <div className="flex items-center gap-2">
                             <span className={`text-[13px] font-semibold tabular-nums ${isIncome ? "text-accent" : "text-fg"}`}>
-                              {isIncome ? "+" : "-"}${money(item.amount)}
+                              {isIncome ? "+" : "-"}₹{money(item.amount)}
                             </span>
                             <button
                               type="button"
@@ -235,7 +235,7 @@ export function CashFlowManager({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount ($)">
+            <Field label="Amount (₹)">
               <input
                 name="amount"
                 type="number"
