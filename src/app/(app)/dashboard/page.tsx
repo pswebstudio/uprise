@@ -70,7 +70,7 @@ export default async function DashboardPage() {
         <Stat label="Active habits" value={snap.habits.filter((h) => !h.archived).length} sub={`${snap.bad.filter((b) => !b.archived).length} bad habits tracked`} icon={Repeat} />
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <Stat label="Completed today" value={habitsDone} sub="habits" icon={CheckCircle2} tone="accent" />
         <Stat label="Missed / open" value={habitsOpen} sub={habitsOpen ? "still time today" : "all clear"} icon={Circle} />
         <Stat label="This week" value={fmtMinutes(weekFocus)} sub={`${weekTasks} tasks done`} icon={ListChecks} />

@@ -5,7 +5,7 @@ import { loadSnapshot } from "@/lib/data";
 import { addDays, dateRange, fmtDate, startOfWeek } from "@/lib/dates";
 import { ix, periodProductivity } from "@/lib/metrics";
 
-export const metadata = { title: "Tasks & Focus" };
+export const metadata = { title: "Tasks" };
 
 const rank = { high: 0, medium: 1, low: 2 } as Record<string, number>;
 
@@ -27,7 +27,7 @@ export default async function FocusPage() {
 
   return (
     <div>
-      <PageHeader title="Tasks & Focus" subtitle="Decide what matters, then protect your attention to do it." />
+      <PageHeader title="Tasks" subtitle="Decide what matters, then protect your attention to do it." />
       <FocusWorkspace
         tasks={tasks}
         sessions={sessions}

@@ -5,11 +5,11 @@ import type { LucideIcon } from "lucide-react";
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
+      <div className="min-w-0">
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -18,12 +18,12 @@ export function Card({ title, action, children, className = "", pad = true }: { 
   return (
     <section className={`card ${className}`}>
       {(title || action) && (
-        <div className="flex items-center justify-between gap-2 px-5 pt-4">
-          {title && <h2 className="section-title">{title}</h2>}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-5">
+          {title && <h2 className="section-title min-w-0">{title}</h2>}
           {action}
         </div>
       )}
-      <div className={pad ? "p-5" : ""}>{children}</div>
+      <div className={pad ? "p-4 sm:p-5" : ""}>{children}</div>
     </section>
   );
 }
@@ -31,12 +31,12 @@ export function Card({ title, action, children, className = "", pad = true }: { 
 export function Stat({ label, value, sub, icon: Icon, tone }: { label: string; value: ReactNode; sub?: ReactNode; icon?: LucideIcon; tone?: "accent" | "warn" | "danger" }) {
   const color = tone === "accent" ? "text-accent" : tone === "warn" ? "text-warn" : tone === "danger" ? "text-danger" : "text-muted";
   return (
-    <div className="card p-4">
-      <div className="flex items-center justify-between text-[12px] font-medium text-muted">
+    <div className="card min-w-0 p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-2 text-[12px] font-medium text-muted">
         {label}
         {Icon && <Icon size={15} className={color} />}
       </div>
-      <div className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      <div className="mt-2 break-words text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{value}</div>
       {sub && <div className="mt-0.5 text-[12px] text-muted">{sub}</div>}
     </div>
   );

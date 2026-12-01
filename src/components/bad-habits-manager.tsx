@@ -84,7 +84,7 @@ export function BadHabitsManager({ habits, summary }: { habits: BadHabitData[]; 
                     <Pencil size={13} /> Edit
                   </button>
                 </div>
-                <div className="mt-5 grid grid-cols-3 gap-4 border-t border-line pt-4">
+                <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 sm:grid-cols-3">
                   <div>
                     <p className="text-3xl font-semibold tabular-nums text-accent">{h.stats.daysClean}</p>
                     <p className="text-[12px] text-muted">days clear</p>
@@ -232,7 +232,7 @@ export function BadHabitsManager({ habits, summary }: { habits: BadHabitData[]; 
             <Field label="When">
               <input name="occurredAt" type="datetime-local" className="input" defaultValue={localNow()} max={localNow()} />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Trigger">
                 <input name="trigger" list="triggers" maxLength={80} className="input" placeholder="What set it off?" />
                 <datalist id="triggers">

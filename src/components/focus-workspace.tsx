@@ -273,7 +273,7 @@ export function FocusWorkspace({
             <Submit pending={pending}>
               <Plus size={14} /> Add
             </Submit>
-            <div className="col-span-2 grid grid-cols-3 gap-2">
+            <div className="col-span-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <select name="priority" className="input" defaultValue="medium" aria-label="Priority">
                 <option value="high">High priority</option>
                 <option value="medium">Medium</option>
@@ -312,7 +312,7 @@ export function FocusWorkspace({
         </Card>
 
         <Card title="Weekly productivity report">
-          <div className="mb-4 grid grid-cols-3 gap-3">
+          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Stat label="Focus" value={fmtMinutes(week.focusMin)} sub={week.prevFocusMin || week.focusMin ? `${diff >= 0 ? "+" : "−"}${fmtMinutes(Math.abs(diff))} vs last week` : undefined} />
             <Stat label="Sessions" value={week.sessions} sub={week.sessions ? `${(week.distractions / week.sessions).toFixed(1)} distractions avg` : undefined} />
             <Stat label="Tasks done" value={week.tasksDone} />

@@ -1,3 +1,4 @@
+
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
@@ -5,14 +6,34 @@ import { ToastProvider } from "@/components/client-ui";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Habit Pulse", template: "%s · Habit Pulse" },
-  description: "A personal operating system for habits, goals, focus and reflection.",
+  title: {
+    default: "UPRISE",
+    template: "%s · UPRISE",
+  },
+  description:
+    "UPRISE helps you manage daily routines, habits, goals, investments and cash flow in one place.",
+  applicationName: "UPRISE",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png" },
+    ],
+    apple: "/icon.png",
+  },
 };
 
-export const viewport: Viewport = { themeColor: "#0b0c0d" };
+export const viewport: Viewport = {
+  themeColor: "#0b0c0d",
+};
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
-  const theme = (await cookies()).get("hp_theme")?.value === "light" ? "light" : "dark";
+export default async function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const theme =
+    (await cookies()).get("hp_theme")?.value === "light" ? "light" : "dark";
+
   return (
     <html lang="en" data-theme={theme} suppressHydrationWarning>
       <body className="min-h-screen antialiased">

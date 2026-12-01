@@ -234,7 +234,7 @@ export function CashFlowManager({
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Amount (₹)">
               <input
                 name="amount"
@@ -258,7 +258,7 @@ export function CashFlowManager({
             </Field>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Category">
               <select
                 name="category"

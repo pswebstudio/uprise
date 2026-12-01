@@ -254,7 +254,7 @@ export function RoutineManager({
             <Field label="Title">
               <input name="title" required maxLength={100} className="input" defaultValue={itemModal.item?.title} placeholder="e.g. Stretch for 10 minutes" />
             </Field>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Start time">
                 <input name="startTime" type="time" required className="input" defaultValue={itemModal.item?.startTime ?? "08:00"} />
               </Field>

@@ -193,7 +193,7 @@ export function SettingsClient({ profile, s }: Props) {
           <Toggle
             name="browserNotifications"
             label="Browser notifications"
-            help="Show reminders as system notifications while Habit Pulse is open."
+            help="Show reminders as system notifications while Uprise is open."
             checked={n.browserNotifications}
             onChange={async (v) => {
               if (v) {

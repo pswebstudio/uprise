@@ -117,7 +117,7 @@ export function HabitsManager({ cards, today }: { cards: HabitCard[]; today: str
             <Field label="Description (optional)">
               <textarea name="description" maxLength={500} className="input min-h-16" defaultValue={editing.description ?? ""} placeholder="Why does this matter to you?" />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Category">
                 <select name="category" className="input" defaultValue={editing.category ?? "General"}>
                   {HABIT_CATEGORIES.map((c) => (

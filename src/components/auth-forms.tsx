@@ -49,7 +49,7 @@ export function SignupForm() {
         e.preventDefault();
         const d = formToObject(e.currentTarget);
         const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        run(() => signup({ ...d, timezone }), "Welcome to Habit Pulse", () => {
+        run(() => signup({ ...d, timezone }), "Welcome to Uprise", () => {
           router.push("/dashboard");
         });
       }}

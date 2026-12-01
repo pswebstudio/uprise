@@ -70,6 +70,7 @@ body {
 
 @layer components {
   .card {
+    min-width: 0;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 14px;

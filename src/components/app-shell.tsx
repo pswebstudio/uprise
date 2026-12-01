@@ -39,7 +39,7 @@ const NAV = [
   { href: "/goals", label: "Goals & Future Vision", icon: Target, also: ["/vision"] },
   { href: "/investments", label: "Share Investments", icon: TrendingUp },
   { href: "/cash-flow", label: "Daily Cash Flow", icon: Wallet },
-  { href: "/focus", label: "Tasks & Focus", icon: Timer },
+  { href: "/focus", label: "Tasks", icon: Timer },
   { href: "/journal", label: "Journal", icon: BookOpen },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
@@ -147,7 +147,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
         <div className="grid size-8 place-items-center rounded-[9px] bg-accent text-accent-fg">
           <Activity size={16} strokeWidth={2.5} />
         </div>
-        <span className="text-[15px] font-semibold tracking-tight">Habit Pulse</span>
+        <span className="text-[15px] font-semibold tracking-tight">Uprise</span>
       </Link>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
         {NAV.map((n) => {
@@ -196,7 +196,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
           </aside>
         </div>
       )}
-      <div className="lg:pl-60">
+      <div className="min-w-0 lg:pl-60">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-bg/85 px-4 backdrop-blur sm:px-6">
           <button className="btn btn-ghost btn-icon lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
             <Menu size={18} />
@@ -209,7 +209,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
             <Bell_ browser={user.browser} />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
       </div>
     </div>
   );

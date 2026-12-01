@@ -251,7 +251,7 @@ export function InvestmentsManager({
             );
           }}
         >
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Ticker / Symbol">
               <input
                 name="symbol"
@@ -285,7 +285,7 @@ export function InvestmentsManager({
             />
           </Field>
           {!holdingModal.edit && (
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Quantity">
                 <input name="quantity" type="number" step="any" min="0.0001" required placeholder="10" className="input" />
               </Field>
@@ -335,7 +335,7 @@ export function InvestmentsManager({
               ))}
             </select>
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Type">
               <select name="type" defaultValue="buy" className="input">
                 <option value="buy">Buy</option>
@@ -346,7 +346,7 @@ export function InvestmentsManager({
               <input name="tradeDate" type="date" defaultValue={today} required className="input" />
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Quantity">
               <input name="quantity" type="number" step="any" min="0.0001" required placeholder="5" className="input" />
             </Field>
