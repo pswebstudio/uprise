@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, DollarSign, Edit3, Plus, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Edit3, IndianRupee, Plus, TrendingDown, TrendingUp } from "lucide-react";
 import { addTransaction, deleteHolding, deleteTransaction, saveHolding, updateCurrentPrice } from "@/actions/investments";
 import { DeleteButton, Field, Modal, Submit, formToObject, useRun } from "@/components/client-ui";
 import { Card, EmptyState, Stat } from "@/components/ui";
@@ -21,9 +21,9 @@ type TxRow = {
 };
 
 const money = (n: number) =>
-  n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const signedMoney = (n: number) => `${n >= 0 ? "+" : "-"}$${money(Math.abs(n))}`;
+const signedMoney = (n: number) => `${n >= 0 ? "+" : "-"}₹${money(Math.abs(n))}`;
 
 export function InvestmentsManager({
   portfolio,
@@ -45,8 +45,8 @@ export function InvestmentsManager({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Total invested" value={`$${money(portfolio.totalInvested)}`} sub={`${portfolio.holdings.length} holdings`} icon={DollarSign} />
-        <Stat label="Current value" value={`$${money(portfolio.totalCurrentValue)}`} sub="Based on latest price" icon={TrendingUp} tone="accent" />
+        <Stat label="Total invested" value={`₹${money(portfolio.totalInvested)}`} sub={`${portfolio.holdings.length} holdings`} icon={IndianRupee} />
+        <Stat label="Current value" value={`₹${money(portfolio.totalCurrentValue)}`} sub="Based on latest price" icon={TrendingUp} tone="accent" />
         <Stat
           label="Unrealized P&L"
           value={signedMoney(portfolio.totalUnrealizedPnl)}
@@ -120,7 +120,7 @@ export function InvestmentsManager({
                         </div>
                       </td>
                       <td className="py-3 text-right tabular-nums">{h.quantityHeld}</td>
-                      <td className="py-3 text-right tabular-nums text-muted">${money(h.avgBuyPrice)}</td>
+                      <td className="py-3 text-right tabular-nums text-muted">₹{money(h.avgBuyPrice)}</td>
                       <td className="py-3 text-right tabular-nums">
                         {editingPrice ? (
                           <form
@@ -154,13 +154,13 @@ export function InvestmentsManager({
                             className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-surface2"
                             title="Update current price"
                           >
-                            <span>${money(h.currentPrice)}</span>
+                            <span>₹{money(h.currentPrice)}</span>
                             {!h.hasMarketPrice && <span className="text-[10.5px] text-muted">(cost)</span>}
                           </button>
                         )}
                       </td>
-                      <td className="py-3 text-right tabular-nums">${money(h.investedAmount)}</td>
-                      <td className="py-3 text-right font-medium tabular-nums">${money(h.currentValue)}</td>
+                      <td className="py-3 text-right tabular-nums">₹{money(h.investedAmount)}</td>
+                      <td className="py-3 text-right font-medium tabular-nums">₹{money(h.currentValue)}</td>
                       <td className={`py-3 text-right font-medium tabular-nums ${gain ? "text-accent" : "text-danger"}`}>
                         <div>{signedMoney(h.unrealizedPnl)}</div>
                         <div className="text-[11px]">
@@ -215,7 +215,7 @@ export function InvestmentsManager({
                     <span className={`chip ${isBuy ? "text-accent" : "text-warn"}`}>{isBuy ? "BUY" : "SELL"}</span>
                     <div>
                       <p className="text-[13px] font-medium">
-                        {t.symbol} · {t.quantity} shares @ ${money(t.price)}
+                        {t.symbol} · {t.quantity} shares @ ₹{money(t.price)}
                       </p>
                       <p className="text-[12px] text-muted">
                         {t.companyName} · {fmtDate(t.tradeDate)}
@@ -224,7 +224,7 @@ export function InvestmentsManager({
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-[13px] font-medium tabular-nums">${money(total)}</span>
+                    <span className="text-[13px] font-medium tabular-nums">₹{money(total)}</span>
                     <DeleteButton action={() => deleteTransaction(t.id)} confirmText="Delete this transaction?" />
                   </div>
                 </div>
@@ -262,7 +262,7 @@ export function InvestmentsManager({
                 className="input uppercase"
               />
             </Field>
-            <Field label="Current Price ($)" hint="Optional, for P&L">
+            <Field label="Current Price (₹)" hint="Optional, for P&L">
               <input
                 name="currentPrice"
                 type="number"
@@ -289,7 +289,7 @@ export function InvestmentsManager({
               <Field label="Quantity">
                 <input name="quantity" type="number" step="any" min="0.0001" required placeholder="10" className="input" />
               </Field>
-              <Field label="Buy Price ($)">
+              <Field label="Buy Price (₹)">
                 <input name="buyPrice" type="number" step="0.01" min="0" required placeholder="180.00" className="input" />
               </Field>
               <Field label="Trade Date">
@@ -350,7 +350,7 @@ export function InvestmentsManager({
             <Field label="Quantity">
               <input name="quantity" type="number" step="any" min="0.0001" required placeholder="5" className="input" />
             </Field>
-            <Field label="Price per share ($)">
+            <Field label="Price per share (₹)">
               <input name="price" type="number" step="0.01" min="0" required placeholder="190.00" className="input" />
             </Field>
           </div>
