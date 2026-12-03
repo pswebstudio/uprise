@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Edit3, IndianRupee, Plus, TrendingDown, TrendingUp } from "lucide-react";
-import { addTransaction, deleteHolding, deleteTransaction, saveHolding, updateCurrentPrice } from "@/actions/investments";
-import { DeleteButton, Field, Modal, Submit, formToObject, useRun } from "@/components/client-ui";
+import { ArrowDownLeft, ArrowUpRight, Download, Edit3, IndianRupee, Plus, RefreshCw, TrendingDown, TrendingUp, Upload } from "lucide-react";
+import { addTransaction, deleteHolding, deleteTransaction, importHoldingsCsv, refreshMarketPrices, saveHolding, updateCurrentPrice } from "@/actions/investments";
+import { DeleteButton, Field, Modal, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
 import { Card, EmptyState, Stat } from "@/components/ui";
 import { fmtDate } from "@/lib/dates";
 import type { HoldingSummary, PortfolioSummary } from "@/lib/investments";
@@ -35,9 +35,23 @@ export function InvestmentsManager({
   today: string;
 }) {
   const { run, pending } = useRun();
+  const toast = useToast();
   const [holdingModal, setHoldingModal] = useState<{ open: boolean; edit?: HoldingSummary }>({ open: false });
   const [txModal, setTxModal] = useState<{ open: boolean; holdingId?: string; symbol?: string }>({ open: false });
+  const [importModal, setImportModal] = useState(false);
+  const [csvText, setCsvText] = useState("");
   const [priceEdit, setPriceEdit] = useState<{ id: string; value: string } | null>(null);
+
+  const downloadTemplate = () => {
+    const sample = "symbol,companyName,quantity,averageBuyPrice,tradeDate\nRELIANCE,Reliance Industries,10,2850.50," + today + "\nTCS,Tata Consultancy Services,5,3920.00," + today + "\n";
+    const blob = new Blob([sample], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "uprise-holdings-template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const pnlTone = portfolio.totalUnrealizedPnl >= 0 ? "accent" : "danger";
   const realizedTone = portfolio.totalRealizedPnl >= 0 ? "accent" : "danger";
@@ -66,12 +80,39 @@ export function InvestmentsManager({
       <Card
         title="Holdings"
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {portfolio.holdings.length > 0 && (
-              <button className="btn btn-ghost btn-sm" onClick={() => setTxModal({ open: true, holdingId: portfolio.holdings[0].id, symbol: portfolio.holdings[0].symbol })}>
-                <Plus size={14} /> Log trade
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={pending}
+                  className="btn btn-ghost btn-sm"
+                  onClick={() =>
+                    run(
+                      () => refreshMarketPrices(),
+                      undefined,
+                      (res) => {
+                        if (!res) return;
+                        toast(
+                          res.failed > 0 && res.updated === 0 ? "error" : "success",
+                          res.failed > 0
+                            ? `Updated ${res.updated} price(s); ${res.failed} failed.`
+                            : `Updated ${res.updated} market price(s).`,
+                        );
+                      },
+                    )
+                  }
+                >
+                  <RefreshCw size={14} className={pending ? "animate-spin" : ""} /> Refresh prices
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setTxModal({ open: true, holdingId: portfolio.holdings[0].id, symbol: portfolio.holdings[0].symbol })}>
+                  <Plus size={14} /> Log trade
+                </button>
+              </>
             )}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImportModal(true)}>
+              <Upload size={14} /> Import CSV
+            </button>
             <button className="btn btn-primary btn-sm" onClick={() => setHoldingModal({ open: true })}>
               <Plus size={14} /> Add share
             </button>
@@ -362,6 +403,59 @@ export function InvestmentsManager({
               Cancel
             </button>
             <Submit pending={pending}>Record trade</Submit>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={importModal} onClose={() => setImportModal(false)} title="Import holdings from CSV">
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(
+              () => importHoldingsCsv(csvText),
+              undefined,
+              (res) => {
+                if (res) {
+                  toast("success", `Imported ${res.imported} holding(s)${res.skipped ? `, skipped ${res.skipped} duplicate(s)` : ""}.`);
+                }
+                setCsvText("");
+                setImportModal(false);
+              },
+            );
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-[12px]">
+            <span className="text-muted">Columns: symbol, companyName, quantity, averageBuyPrice, tradeDate</span>
+            <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={downloadTemplate}>
+              <Download size={13} /> Template
+            </button>
+          </div>
+          <Field label="CSV file">
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="input py-1.5"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (file) setCsvText(await file.text());
+              }}
+            />
+          </Field>
+          <Field label="Or paste CSV">
+            <textarea
+              rows={5}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              placeholder={"symbol,companyName,quantity,averageBuyPrice,tradeDate\nRELIANCE,Reliance Industries,10,2850.50," + today}
+              className="input font-mono text-[12px]"
+            />
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" className="btn btn-ghost" onClick={() => setImportModal(false)}>
+              Cancel
+            </button>
+            <Submit pending={pending}>Import holdings</Submit>
           </div>
         </form>
       </Modal>
