@@ -57,6 +57,8 @@ export async function saveHolding(input: unknown) {
           symbol: d.symbol,
           companyName: d.companyName,
           currentPrice: d.currentPrice,
+          marketPriceUpdatedAt: null,
+          marketPriceSource: null,
           notes: d.notes,
           updatedAt: new Date(),
         })
@@ -109,7 +111,7 @@ export async function updateCurrentPrice(input: unknown) {
       .parse(input);
     await db
       .update(shareHoldings)
-      .set({ currentPrice: d.currentPrice, updatedAt: new Date() })
+      .set({ currentPrice: d.currentPrice, marketPriceUpdatedAt: null, marketPriceSource: null, updatedAt: new Date() })
       .where(and(eq(shareHoldings.id, d.holdingId), eq(shareHoldings.userId, u.id)));
   });
 }
