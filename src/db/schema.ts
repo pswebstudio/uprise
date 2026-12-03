@@ -436,6 +436,8 @@ export const shareHoldings = pgTable(
     symbol: text("symbol").notNull(),
     companyName: text("company_name").notNull(),
     currentPrice: doublePrecision("current_price"),
+    marketPriceUpdatedAt: ts("market_price_updated_at"),
+    marketPriceSource: text("market_price_source"),
     notes: text("notes"),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
@@ -468,6 +470,19 @@ export const shareTransactions = pgTable(
     check("share_tx_qty_chk", sql`${t.quantity} > 0`),
     check("share_tx_price_chk", sql`${t.price} >= 0`),
   ],
+);
+
+/* ───────── Cached market quotes ───────── */
+
+export const marketQuotes = pgTable(
+  "market_quotes",
+  {
+    symbol: text("symbol").primaryKey(),
+    currentPrice: doublePrecision("current_price").notNull(),
+    provider: text("provider").notNull(),
+    fetchedAt: ts("fetched_at").notNull().defaultNow(),
+  },
+  (t) => [check("market_quotes_price_chk", sql`${t.currentPrice} > 0`)],
 );
 
 /* ───────── Daily cash flow ───────── */
