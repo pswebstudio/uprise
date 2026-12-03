@@ -12,6 +12,8 @@ export type HoldingSummary = {
   avgBuyPrice: number;
   currentPrice: number;
   hasMarketPrice: boolean;
+  marketPriceUpdatedAt: string | null;
+  marketPriceSource: string | null;
   investedAmount: number;
   currentValue: number;
   unrealizedPnl: number;
@@ -87,6 +89,8 @@ export function summarizePortfolio(holdings: ShareHolding[], transactions: Share
       avgBuyPrice,
       currentPrice,
       hasMarketPrice,
+      marketPriceUpdatedAt: h.marketPriceUpdatedAt?.toISOString() ?? null,
+      marketPriceSource: h.marketPriceSource,
       investedAmount,
       currentValue,
       unrealizedPnl,
