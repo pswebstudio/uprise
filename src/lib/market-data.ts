@@ -5,7 +5,7 @@ export type MarketQuote = {
 };
 
 function numericPrice(value: unknown): number | null {
-  const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value.replace(/,/g, "")) : NaN;
+  const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value.replace(/[₹,\s]/g, "")) : NaN;
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
@@ -36,7 +36,8 @@ export async function fetchIndianStockQuote(symbol: string): Promise<MarketQuote
   const payload: unknown = await response.json();
   if (!payload || typeof payload !== "object") throw new Error("The market-data provider returned an invalid response.");
 
-  const data = payload as { currentPrice?: unknown };
+  const data = payload as { currentPrice?: unknown; error?: unknown };
+  if (data.error) throw new Error(String(data.error).slice(0, 140));
   const currentPrice = data.currentPrice;
   let price: number | null = null;
   if (currentPrice && typeof currentPrice === "object") {

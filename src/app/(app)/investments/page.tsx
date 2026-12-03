@@ -3,6 +3,7 @@ import { InvestmentsManager } from "@/components/investments-manager";
 import { PageHeader } from "@/components/ui";
 import { batchQueries, db } from "@/db";
 import { shareHoldings, shareTransactions } from "@/db/schema";
+import { InvestmentTools } from "@/components/investment-tools";
 import { requireUser } from "@/lib/auth";
 import { todayIn } from "@/lib/dates";
 import { summarizePortfolio } from "@/lib/investments";
@@ -22,6 +23,8 @@ export default async function InvestmentsPage() {
   ] as const);
 
   const portfolio = summarizePortfolio(holdings, transactions);
+  const quoteDates = holdings.map((holding) => holding.marketPriceUpdatedAt).filter((value): value is Date => value !== null);
+  const lastUpdatedAt = quoteDates.length ? new Date(Math.max(...quoteDates.map((value) => value.getTime()))).toISOString() : null;
   const byId = new Map(holdings.map((h) => [h.id, h]));
   const txRows = transactions.map((t) => {
     const h = byId.get(t.holdingId);
@@ -41,7 +44,10 @@ export default async function InvestmentsPage() {
   return (
     <div>
       <PageHeader title="Share Investments" subtitle="Track your stock holdings, buy and sell trades, and portfolio P&L." />
-      <InvestmentsManager portfolio={portfolio} transactions={txRows} today={todayIn(user.timezone)} />
+      <div className="space-y-6">
+        <InvestmentTools marketDataEnabled={Boolean(process.env.INDIANAPI_API_KEY)} lastUpdatedAt={lastUpdatedAt} />
+        <InvestmentsManager portfolio={portfolio} transactions={txRows} today={todayIn(user.timezone)} />
+      </div>
     </div>
   );
 }
