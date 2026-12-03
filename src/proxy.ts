@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/signup", "/forgot-password", "/reset-password", "/api/health"];
+const PUBLIC = ["/login", "/signup", "/forgot-password", "/reset-password", "/api/health", "/api/stock-logo"];
 
 // Optimistic gate: unauthenticated visitors never reach private pages.
 // Real session validation happens server-side in requireUser()/getUser().

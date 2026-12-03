@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server";
 
-const SYMBOL_RE = /^[A-Z0-9._-]{1,30}$/;
+const SYMBOL_RE = /^[A-Z0-9.&_-]{1,30}$/;
 
 function buildCandidates(symbol: string): string[] {
+  const clean = symbol.replace(/^(NSE|BSE):/i, "");
   const urls: string[] = [];
-  const hasSuffix = /\.(NS|BO)$/i.test(symbol);
-  const symbols = hasSuffix ? [symbol] : [`${symbol}.NS`, symbol, `${symbol}.BO`];
+  const hasSuffix = /\.(NS|BO)$/i.test(clean);
+  const symbols = hasSuffix ? [clean] : [`${clean}.NS`, clean, `${clean}.BO`];
 
   for (const s of symbols) {
     urls.push(`https://assets.parqet.com/logos/symbol/${encodeURIComponent(s)}?format=png`);
@@ -17,7 +18,7 @@ function buildCandidates(symbol: string): string[] {
 }
 
 export async function GET(req: NextRequest) {
-  const raw = req.nextUrl.searchParams.get("symbol")?.trim().toUpperCase() ?? "";
+  const raw = req.nextUrl.searchParams.get("symbol")?.trim().toUpperCase().replace(/^(NSE|BSE):/, "") ?? "";
   if (!SYMBOL_RE.test(raw)) {
     return new Response(null, { status: 400 });
   }
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
   for (const url of buildCandidates(raw)) {
     try {
       const res = await fetch(url, {
-        next: { revalidate: 604800 },
+        cache: "no-store",
         signal: AbortSignal.timeout(4000),
       });
       const contentType = res.headers.get("content-type") ?? "";
