@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -143,7 +144,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
   const sidebar = (
     <div className="flex h-full flex-col">
       <Link href="/dashboard" className="flex items-center gap-2.5 px-5 py-5">
-        <img src="/icon.png" alt="" className="size-8 rounded-[9px] object-contain" />
+        <Image src="/icon.png" alt="" width={32} height={32} priority className="size-8 rounded-[9px] object-contain" />
         <span className="text-[15px] font-semibold tracking-tight">Uprise</span>
       </Link>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
