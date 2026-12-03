@@ -158,6 +158,11 @@ export function InvestmentsManager({
                             {!h.hasMarketPrice && <span className="text-[10.5px] text-muted">(cost)</span>}
                           </button>
                         )}
+                        {h.marketPriceUpdatedAt && (
+                          <div className="mt-0.5 text-[10px] text-muted" title={h.marketPriceSource ?? "Market data"}>
+                            {h.marketPriceSource ?? "Market data"} · {new Date(h.marketPriceUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 text-right tabular-nums">₹{money(h.investedAmount)}</td>
                       <td className="py-3 text-right font-medium tabular-nums">₹{money(h.currentValue)}</td>
