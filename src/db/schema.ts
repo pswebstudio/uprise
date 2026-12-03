@@ -482,7 +482,7 @@ export const marketQuotes = pgTable(
     provider: text("provider").notNull(),
     fetchedAt: ts("fetched_at").notNull().defaultNow(),
   },
-  (t) => [check("market_quotes_price_chk", sql\`${t.currentPrice} > 0\`)],
+  (t) => [check("market_quotes_price_chk", sql`${t.currentPrice} > 0`)],
 );
 
 /* ───────── Daily cash flow ───────── */
