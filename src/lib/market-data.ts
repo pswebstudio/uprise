@@ -36,7 +36,7 @@ export async function fetchIndianStockQuote(symbol: string): Promise<MarketQuote
   const payload: unknown = await response.json();
   if (!payload || typeof payload !== "object") throw new Error("The market-data provider returned an invalid response.");
 
-  const data = payload as { currentPrice?: unknown };
+  const data = payload as { currentPrice?: unknown; error?: unknown };\n  if (data.error) throw new Error(String(data.error).slice(0, 140));
   const currentPrice = data.currentPrice;
   let price: number | null = null;
   if (currentPrice && typeof currentPrice === "object") {
