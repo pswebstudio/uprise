@@ -5,7 +5,7 @@ export type MarketQuote = {
 };
 
 function numericPrice(value: unknown): number | null {
-  const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value.replace(/[₹,\\s]/g, "")) : NaN;
+  const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value.replace(/[₹,\s]/g, "")) : NaN;
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
