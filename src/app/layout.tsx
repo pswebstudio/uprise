@@ -13,6 +13,19 @@ export const metadata: Metadata = {
   description:
     "UPRISE helps you manage daily routines, habits, goals, investments and cash flow in one place.",
   applicationName: "UPRISE",
+  openGraph: {
+    title: "UPRISE",
+    description:
+      "UPRISE helps you manage daily routines, habits, goals, investments and cash flow in one place.",
+    images: [{ url: "/icon.png", width: 512, height: 512, alt: "UPRISE" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "UPRISE",
+    description:
+      "UPRISE helps you manage daily routines, habits, goals, investments and cash flow in one place.",
+    images: ["/icon.png"],
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

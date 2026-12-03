@@ -25,6 +25,35 @@ const money = (n: number) =>
 
 const signedMoney = (n: number) => `${n >= 0 ? "+" : "-"}₹${money(Math.abs(n))}`;
 
+function ShareLogo({ symbol, companyName }: { symbol: string; companyName: string }) {
+  const [failed, setFailed] = useState(false);
+  const initials = symbol.replace(/[^A-Z0-9]/gi, "").slice(0, 2).toUpperCase() || "SH";
+
+  if (failed) {
+    return (
+      <div
+        className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-[11px] font-bold tracking-wide text-accent"
+        aria-hidden="true"
+      >
+        {initials}
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/api/stock-logo?symbol=${encodeURIComponent(symbol)}`}
+      alt={`${companyName || symbol} logo`}
+      width={32}
+      height={32}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="size-8 shrink-0 rounded-lg border border-line bg-white object-contain p-0.5"
+    />
+  );
+}
+
 export function InvestmentsManager({
   portfolio,
   transactions,
@@ -153,9 +182,12 @@ export function InvestmentsManager({
                     <tr key={h.id} className="hover:bg-surface2/40">
                       <td className="py-3 pr-3">
                         <div className="flex items-center gap-2.5">
-                          <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[11.5px] font-semibold tracking-wide text-accent">{h.symbol}</span>
+                          <ShareLogo symbol={h.symbol} companyName={h.companyName} />
                           <div>
-                            <p className="font-medium">{h.companyName}</p>
+                            <div className="flex items-center gap-1.5">
+                              <p className="font-medium">{h.companyName}</p>
+                              <span className="rounded bg-surface2 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide text-muted">{h.symbol}</span>
+                            </div>
                             {h.notes && <p className="line-clamp-1 text-[11.5px] text-muted">{h.notes}</p>}
                           </div>
                         </div>
@@ -253,6 +285,7 @@ export function InvestmentsManager({
               return (
                 <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div className="flex items-center gap-3">
+                    <ShareLogo symbol={t.symbol} companyName={t.companyName} />
                     <span className={`chip ${isBuy ? "text-accent" : "text-warn"}`}>{isBuy ? "BUY" : "SELL"}</span>
                     <div>
                       <p className="text-[13px] font-medium">
