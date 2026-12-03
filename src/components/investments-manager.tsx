@@ -125,7 +125,9 @@ export function InvestmentsManager({
                         toast(
                           res.failed > 0 && res.updated === 0 ? "error" : "success",
                           res.failed > 0
-                            ? `Updated ${res.updated} price(s); ${res.failed} failed.`
+                            ? res.updated === 0 && res.message
+                              ? res.message
+                              : `Updated ${res.updated} price(s); ${res.failed} failed.`
                             : `Updated ${res.updated} market price(s).`,
                         );
                       },

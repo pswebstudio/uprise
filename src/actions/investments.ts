@@ -40,7 +40,7 @@ export async function saveHolding(input: unknown) {
     const d = z
       .object({
         id: id.optional().or(z.literal("")),
-        symbol: str(20, "Ticker symbol").transform((s) => s.toUpperCase()),
+        symbol: str(30, "Ticker symbol").transform((s) => s.toUpperCase()),
         companyName: str(120, "Company name"),
         currentPrice: optPrice,
         notes: optStr(500),
@@ -224,7 +224,7 @@ export async function refreshMarketPrices() {
       .select({ id: shareHoldings.id, symbol: shareHoldings.symbol })
       .from(shareHoldings)
       .where(eq(shareHoldings.userId, u.id));
-    if (holdings.length === 0) return { updated: 0, failed: 0 };
+    if (holdings.length === 0) return { updated: 0, failed: 0, message: null as string | null };
 
     const symbols = [...new Set(holdings.map((holding) => holding.symbol))];
     const cached = await db
@@ -236,6 +236,7 @@ export async function refreshMarketPrices() {
     const cacheMs = 5 * 60 * 1000;
     let updated = 0;
     let failed = 0;
+    let firstError: string | null = null;
 
     for (const symbol of symbols) {
       try {
@@ -274,10 +275,13 @@ export async function refreshMarketPrices() {
         updated += 1;
       } catch (error) {
         failed += 1;
+        if (!firstError) {
+          firstError = error instanceof Error ? error.message : "Failed to fetch quote.";
+        }
         console.error("[investments:quote]", symbol, error);
       }
     }
 
-    return { updated, failed };
+    return { updated, failed, message: firstError };
   });
 }
