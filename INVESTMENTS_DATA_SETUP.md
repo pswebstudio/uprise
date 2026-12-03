@@ -22,8 +22,8 @@ UPRISE uses the IndianAPI Indian Stock Market API from the server only.
 1. Create an account at https://indianapi.in/indian-stock-market.
 2. Obtain an API key from the provider dashboard.
 3. Add `INDIANAPI_API_KEY=your_key` to the server environment. Locally use `.env.local`; on Netlify add it under Site configuration > Environment variables.
-4. Redeploy the application.
-5. Open Investments and choose **Refresh prices**.
+4. Run the database migration from the repository root with `npx drizzle-kit migrate` (ensure `DIRECT_URL` is configured for the target database).\n5. Redeploy the application.
+6. Open Investments and choose **Refresh prices**.
 
 Never add this key to client-side code or commit it to Git.
 
