@@ -38,7 +38,7 @@ export function InvestmentTools({
       run(
         () => importHoldingsCsv(csv),
         undefined,
-        (result) => toast("success", "Imported " + result.imported + " holdings. Skipped " + result.skipped + " existing or duplicate rows."),
+        (result) => toast("success", "Imported " + (result?.imported ?? 0) + " holdings. Skipped " + (result?.skipped ?? 0) + " existing or duplicate rows."),
       );
     } catch {
       toast("error", "Could not read this CSV file.");
@@ -72,7 +72,7 @@ export function InvestmentTools({
           onClick={() => run(
             () => refreshMarketPrices(),
             undefined,
-            (result) => toast(result.failed === 0 ? "success" : "error", result.updated + " prices updated; " + result.failed + " unavailable."),
+            (result) => toast((result?.failed ?? 0) === 0 ? "success" : "error", (result?.updated ?? 0) + " prices updated; " + (result?.failed ?? 0) + " unavailable."),
           )}
         >
           <RefreshCw size={14} className={pending ? "animate-spin" : ""} /> Refresh prices
