@@ -461,7 +461,7 @@ export function InvestmentsManager({
           }}
         >
           <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-[12px]">
-            <span className="text-muted">Columns: symbol, companyName, quantity, averageBuyPrice, tradeDate</span>
+            <span className="text-muted">Supports Zerodha, Groww, Angel One, Upstox, INDmoney, Dhan, or UPRISE CSV</span>
             <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={downloadTemplate}>
               <Download size={13} /> Template
             </button>

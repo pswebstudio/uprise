@@ -197,6 +197,7 @@ export async function importHoldingsCsv(input: unknown) {
             userId: u.id,
             symbol: row.symbol,
             companyName: row.companyName,
+            currentPrice: row.currentPrice,
             notes: "Imported from CSV",
           })
           .returning({ id: shareHoldings.id });
