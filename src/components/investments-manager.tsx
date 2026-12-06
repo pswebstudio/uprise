@@ -186,6 +186,7 @@ export function InvestmentsManager({
   const [importBroker, setImportBroker] = useState<string>("Manual / Other");
   const [importAccountId, setImportAccountId] = useState<string>("");
   const [preview, setPreview] = useState<(ImportPreview & { duplicateCount: number; fileName: string }) | null>(null);
+  const [uploadingFileName, setUploadingFileName] = useState<string | null>(null);
 
   const activeHoldingsCount = useMemo(
     () => portfolio.holdings.filter((h) => h.quantityHeld > 0.0001).length,
@@ -293,6 +294,8 @@ export function InvestmentsManager({
   );
 
   const handleFilePreview = async (file: File) => {
+    setPreview(null);
+    setUploadingFileName(file.name);
     try {
       const fd = new FormData();
       fd.append("file", file);
@@ -307,6 +310,8 @@ export function InvestmentsManager({
       }
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "Failed to upload statement file.");
+    } finally {
+      setUploadingFileName(null);
     }
   };
 
@@ -1091,7 +1096,7 @@ export function InvestmentsManager({
               <div className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Broker (auto-detected if Other)">
-                    <select value={importBroker} onChange={(e) => setImportBroker(e.target.value)} className="input">
+                    <select value={importBroker} onChange={(e) => setImportBroker(e.target.value)} className="input" disabled={uploadingFileName !== null}>
                       {SUPPORTED_BROKERS.map((b) => (
                         <option key={b} value={b}>
                           {b}
@@ -1116,6 +1121,7 @@ export function InvestmentsManager({
                     type="file"
                     accept=".csv,.xlsx,.xls,.xlsm,.txt,.json"
                     className="input py-1.5"
+                    disabled={uploadingFileName !== null}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) void handleFilePreview(f);
@@ -1123,6 +1129,12 @@ export function InvestmentsManager({
                     }}
                   />
                 </Field>
+
+                {uploadingFileName && (
+                  <p className="text-[12.5px] text-muted" role="status">
+                    Uploading and processing statement: {uploadingFileName}…
+                  </p>
+                )}
 
                 {preview && (
                   <div className="space-y-3 rounded-xl border border-line bg-bg/50 p-3.5 text-[12.5px]">
