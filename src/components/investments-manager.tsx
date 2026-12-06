@@ -293,16 +293,20 @@ export function InvestmentsManager({
   );
 
   const handleFilePreview = async (file: File) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("broker", importBroker);
-    const res = await previewStatementImport(fd);
-    if (!res.ok) {
-      toast("error", res.error);
-      return;
-    }
-    if (res.data) {
-      setPreview({ ...res.data, fileName: file.name });
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("broker", importBroker);
+      const res = await previewStatementImport(fd);
+      if (!res.ok) {
+        toast("error", res.error);
+        return;
+      }
+      if (res.data) {
+        setPreview({ ...res.data, fileName: file.name });
+      }
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "Failed to upload statement file.");
     }
   };
 
@@ -1115,6 +1119,7 @@ export function InvestmentsManager({
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) void handleFilePreview(f);
+                      e.target.value = "";
                     }}
                   />
                 </Field>
