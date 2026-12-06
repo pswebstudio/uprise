@@ -204,10 +204,13 @@ function extractRowsFromFile(fileName: string, buffer: Buffer): { matrix: unknow
 
   if (ext === "xlsx" || ext === "xls" || ext === "xlsm") {
     const wb = XLSX.read(buffer, { type: "buffer" });
-    for (const name of wb.SheetNames) {
+    // Prefer "Trade Level" sheet when present (e.g. Groww P&L statements)
+    const preferred = wb.SheetNames.find((n) => n.toLowerCase().includes("trade level"));
+    const orderedNames = preferred ? [preferred, ...wb.SheetNames.filter((n) => n !== preferred)] : wb.SheetNames;
+    for (const name of orderedNames) {
       const sheet = wb.Sheets[name];
       const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: "" });
-      const hasHeader = matrix.slice(0, 25).some((r) => {
+      const hasHeader = matrix.slice(0, 35).some((r) => {
         const strs = r.map((c) => String(c ?? ""));
         return columnIndex(strs, SYMBOL_ALIASES) >= 0 && columnIndex(strs, QUANTITY_ALIASES) >= 0;
       });
@@ -251,7 +254,7 @@ export function parseStatementBuffer(fileName: string, buffer: Buffer, brokerOve
   let aIdx = -1;
   let invIdx = -1;
 
-  for (let i = 0; i < Math.min(matrix.length, 25); i += 1) {
+  for (let i = 0; i < Math.min(matrix.length, 35); i += 1) {
     const rowStrs = matrix[i].map((c) => String(c ?? "").trim());
     const si = columnIndex(rowStrs, SYMBOL_ALIASES);
     const qi = columnIndex(rowStrs, QUANTITY_ALIASES);
@@ -270,6 +273,107 @@ export function parseStatementBuffer(fileName: string, buffer: Buffer, brokerOve
 
   if (headerIdx < 0) {
     throw new Error("Could not detect required columns (symbol/instrument, quantity, and price/invested amount).");
+  }
+
+  // Dedicated Groww P&L adapter (Trade Level / Scrip Level paired Buy+Sell rows + Unrealised section)
+  const buyDateIdx = columnIndex(headers, ["buydate"]);
+  const buyPriceIdx = columnIndex(headers, ["buyprice", "avgbuyprice"]);
+  const sellDateIdx = columnIndex(headers, ["selldate"]);
+  const sellPriceIdx = columnIndex(headers, ["sellprice", "avgsellprice"]);
+  const closingPriceIdx = columnIndex(headers, ["closingprice"]);
+  const isinColIdx = columnIndex(headers, ISIN_ALIASES);
+
+  if (buyPriceIdx >= 0 && (sellPriceIdx >= 0 || closingPriceIdx >= 0)) {
+    const rows: ImportedRow[] = [];
+    const errors: { row: number; message: string }[] = [];
+    let inUnrealised = false;
+    let curClosingIdx = closingPriceIdx;
+
+    for (let i = headerIdx + 1; i < matrix.length; i += 1) {
+      const cells = matrix[i];
+      const firstCell = String(cells[0] ?? "").trim();
+      const lowerFirst = firstCell.toLowerCase();
+      if (lowerFirst.startsWith("unrealised")) {
+        inUnrealised = true;
+        continue;
+      }
+      if (lowerFirst.startsWith("disclaimer") || lowerFirst === "total") {
+        if (lowerFirst.startsWith("disclaimer")) break;
+        continue;
+      }
+      if (lowerFirst === "stock name") {
+        const subHeaders = cells.map((c) => String(c ?? "").trim());
+        const cp = columnIndex(subHeaders, ["closingprice"]);
+        if (cp >= 0) curClosingIdx = cp;
+        continue;
+      }
+
+      const rawSymbol = String(cells[sIdx] ?? "").trim();
+      const symbol = normalizeSymbol(rawSymbol);
+      if (!symbol || symbol === "TOTAL") continue;
+      const qty = cleanNumber(cells[qIdx]);
+      if (qty === null || qty <= 0) continue;
+
+      const buyPrice = cleanNumber(cells[buyPriceIdx]);
+      if (buyPrice === null || buyPrice < 0) {
+        errors.push({ row: i + 1, message: `${symbol}: invalid buy price` });
+        continue;
+      }
+
+      const isin = isinColIdx >= 0 ? String(cells[isinColIdx] ?? "").trim().toUpperCase() || null : null;
+      const bDate = buyDateIdx >= 0 ? parseDate(cells[buyDateIdx]) : null;
+      const sDate = sellDateIdx >= 0 ? parseDate(cells[sellDateIdx]) : null;
+      const sPrice = !inUnrealised && sellPriceIdx >= 0 ? cleanNumber(cells[sellPriceIdx]) : null;
+      const cPrice = inUnrealised && curClosingIdx >= 0 ? cleanNumber(cells[curClosingIdx]) : null;
+
+      rows.push({
+        rowNumber: i + 1,
+        symbol,
+        companyName: rawSymbol,
+        exchange: "NSE",
+        isin,
+        sector: "Equity",
+        type: "buy",
+        quantity: qty,
+        price: buyPrice,
+        brokerage: 0,
+        taxes: 0,
+        currentPrice: cPrice,
+        brokerReportedPnl: null,
+        tradeDate: bDate,
+        dedupeHash: `Groww|${symbol}|buy|${qty}|${buyPrice}|${bDate ?? i}`,
+      });
+
+      if (!inUnrealised && sPrice !== null && sPrice >= 0) {
+        rows.push({
+          rowNumber: i + 1,
+          symbol,
+          companyName: rawSymbol,
+          exchange: "NSE",
+          isin,
+          sector: "Equity",
+          type: "sell",
+          quantity: qty,
+          price: sPrice,
+          brokerage: 0,
+          taxes: 0,
+          currentPrice: null,
+          brokerReportedPnl: null,
+          tradeDate: sDate ?? bDate,
+          dedupeHash: `Groww|${symbol}|sell|${qty}|${sPrice}|${sDate ?? i}`,
+        });
+      }
+    }
+
+    return {
+      detectedBroker: "Groww",
+      statementType: "tradebook",
+      fileType,
+      sheetName,
+      totalRows: matrix.length - headerIdx - 1,
+      rows,
+      errors,
+    };
   }
 
   const cIdx = columnIndex(headers, COMPANY_ALIASES);
