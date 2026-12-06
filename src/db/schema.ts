@@ -507,6 +507,22 @@ export const cashFlowEntries = pgTable(
   ],
 );
 
+export const cashFlowBudgets = pgTable(
+  "cash_flow_budgets",
+  {
+    id: pk(),
+    userId: userRef(),
+    category: text("category").notNull(),
+    monthlyLimit: doublePrecision("monthly_limit").notNull(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("cash_flow_budgets_user_cat_uq").on(t.userId, t.category),
+    index("cash_flow_budgets_user_idx").on(t.userId),
+    check("cash_flow_budget_limit_chk", sql`${t.monthlyLimit} > 0`),
+  ],
+);
+
 /* ───────── Financial health profile ───────── */
 
 export const financialProfiles = pgTable("financial_profiles", {
