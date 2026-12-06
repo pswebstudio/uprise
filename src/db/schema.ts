@@ -506,3 +506,101 @@ export const cashFlowEntries = pgTable(
     check("cash_flow_amount_chk", sql`${t.amount} > 0`),
   ],
 );
+
+/* ───────── Financial health profile ───────── */
+
+export const financialProfiles = pgTable("financial_profiles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  emergencyFund: doublePrecision("emergency_fund").notNull().default(0),
+  monthlyDebtPayment: doublePrecision("monthly_debt_payment").notNull().default(0),
+  totalDebt: doublePrecision("total_debt").notNull().default(0),
+  targetSavingsRate: integer("target_savings_rate").notNull().default(20),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/* ───────── Decision journal ───────── */
+
+export const decisionJournal = pgTable(
+  "decision_journal",
+  {
+    id: pk(),
+    userId: userRef(),
+    title: text("title").notNull(),
+    category: text("category").notNull().default("Personal"), // Personal | Financial | Career | Business | Health and lifestyle | Other
+    description: text("description").notNull(),
+    reasoning: text("reasoning").notNull(),
+    expectedOutcome: text("expected_outcome").notNull(),
+    possibleRisks: text("possible_risks"),
+    confidence: integer("confidence").notNull().default(70), // 0..100
+    decisionDate: date("decision_date", { mode: "string" }).notNull(),
+    reviewDate: date("review_date", { mode: "string" }),
+    actualOutcome: text("actual_outcome"),
+    lessonsLearned: text("lessons_learned"),
+    status: text("status").notNull().default("open"), // open | reviewed
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("decision_journal_user_date_idx").on(t.userId, t.decisionDate),
+    check("decision_confidence_chk", sql`${t.confidence} between 0 and 100`),
+    check("decision_status_chk", sql`${t.status} in ('open','reviewed')`),
+  ],
+);
+
+/* ───────── Personal pattern detector dismissals ───────── */
+
+export const dismissedInsights = pgTable(
+  "dismissed_insights",
+  {
+    id: pk(),
+    userId: userRef(),
+    insightKey: text("insight_key").notNull(),
+    dismissedAt: ts("dismissed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("dismissed_insights_user_key_uq").on(t.userId, t.insightKey),
+    index("dismissed_insights_user_idx").on(t.userId),
+  ],
+);
+
+/* ───────── Custom life progress events ───────── */
+
+export const lifeEvents = pgTable(
+  "life_events",
+  {
+    id: pk(),
+    userId: userRef(),
+    title: text("title").notNull(),
+    category: text("category").notNull().default("Personal"), // Goal | Habit | Financial | Journal | Achievement | Personal
+    eventDate: date("event_date", { mode: "string" }).notNull(),
+    details: text("details"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("life_events_user_date_idx").on(t.userId, t.eventDate)],
+);
+
+/* ───────── Weekly life reviews ───────── */
+
+export const weeklyReviews = pgTable(
+  "weekly_reviews",
+  {
+    id: pk(),
+    userId: userRef(),
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    weekEnd: date("week_end", { mode: "string" }).notNull(),
+    summary: jsonb("summary").$type<Record<string, unknown>>().notNull(),
+    savedInsights: text("saved_insights"),
+    priorities: jsonb("priorities")
+      .$type<{ id: string; title: string; source: string; completed: boolean }[]>()
+      .notNull()
+      .default([]),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("weekly_reviews_user_week_uq").on(t.userId, t.weekStart),
+    index("weekly_reviews_user_idx").on(t.userId, t.weekStart),
+  ],
+);
