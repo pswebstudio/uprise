@@ -3,7 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { cashFlowEntries } from "@/db/schema";
+import { cashFlowBudgets, cashFlowEntries } from "@/db/schema";
 import { guard } from "@/lib/action";
 import { dateStr, id, oneOf, optStr, str } from "@/lib/validators";
 
@@ -50,5 +50,36 @@ export async function saveCashFlowEntry(input: unknown) {
 export async function deleteCashFlowEntry(entryId: string) {
   return guard(async (u) => {
     await db.delete(cashFlowEntries).where(and(eq(cashFlowEntries.id, id.parse(entryId)), eq(cashFlowEntries.userId, u.id)));
+  });
+}
+
+export async function saveCashFlowBudget(input: unknown) {
+  return guard(async (u) => {
+    const d = z
+      .object({
+        category: str(60, "Category"),
+        monthlyLimit: posAmount,
+      })
+      .parse(input);
+
+    const limit = Math.round(d.monthlyLimit * 100) / 100;
+    await db
+      .insert(cashFlowBudgets)
+      .values({
+        userId: u.id,
+        category: d.category,
+        monthlyLimit: limit,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: [cashFlowBudgets.userId, cashFlowBudgets.category],
+        set: { monthlyLimit: limit, updatedAt: new Date() },
+      });
+  });
+}
+
+export async function deleteCashFlowBudget(budgetId: string) {
+  return guard(async (u) => {
+    await db.delete(cashFlowBudgets).where(and(eq(cashFlowBudgets.id, id.parse(budgetId)), eq(cashFlowBudgets.userId, u.id)));
   });
 }
