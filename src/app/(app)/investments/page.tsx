@@ -7,6 +7,7 @@ import {
   investmentGoals,
   investmentImports,
   investmentWatchlist,
+  portfolioSnapshots,
   shareHoldings,
   shareTransactions,
 } from "@/db/schema";
@@ -20,7 +21,7 @@ export default async function InvestmentsPage() {
   const user = await requireUser();
   const today = todayIn(user.timezone);
 
-  const [holdings, transactions, brokers, watchlist, goals, imports] = await batchQueries([
+  const [holdings, transactions, brokers, watchlist, goals, imports, snapshots] = await batchQueries([
     () => db.select().from(shareHoldings).where(eq(shareHoldings.userId, user.id)).orderBy(asc(shareHoldings.symbol)),
     () =>
       db
@@ -32,9 +33,33 @@ export default async function InvestmentsPage() {
     () => db.select().from(investmentWatchlist).where(eq(investmentWatchlist.userId, user.id)).orderBy(asc(investmentWatchlist.symbol)),
     () => db.select().from(investmentGoals).where(eq(investmentGoals.userId, user.id)).orderBy(desc(investmentGoals.createdAt)),
     () => db.select().from(investmentImports).where(eq(investmentImports.userId, user.id)).orderBy(desc(investmentImports.createdAt)).limit(20),
+    () => db.select().from(portfolioSnapshots).where(eq(portfolioSnapshots.userId, user.id)).orderBy(asc(portfolioSnapshots.snapshotDate)),
   ] as const);
 
   const portfolio = summarizePortfolio(holdings, transactions, brokers, today);
+
+  // Record today's valuation snapshot for accurate historical performance tracking.
+  if (holdings.length > 0) {
+    await db
+      .insert(portfolioSnapshots)
+      .values({
+        userId: user.id,
+        snapshotDate: today,
+        investedAmount: portfolio.totalInvested,
+        marketValue: portfolio.totalCurrentValue,
+        realizedPnl: portfolio.totalRealizedPnl,
+        unrealizedPnl: portfolio.totalUnrealizedPnl,
+      })
+      .onConflictDoUpdate({
+        target: [portfolioSnapshots.userId, portfolioSnapshots.snapshotDate],
+        set: {
+          investedAmount: portfolio.totalInvested,
+          marketValue: portfolio.totalCurrentValue,
+          realizedPnl: portfolio.totalRealizedPnl,
+          unrealizedPnl: portfolio.totalUnrealizedPnl,
+        },
+      });
+  }
   const byId = new Map(holdings.map((h) => [h.id, h]));
   const brokerById = new Map(brokers.map((b) => [b.id, `${b.broker} (${b.accountLabel})`]));
 
@@ -75,6 +100,7 @@ export default async function InvestmentsPage() {
           ...imp,
           createdAt: imp.createdAt.toISOString(),
         }))}
+        snapshots={snapshots}
         today={today}
       />
     </div>

@@ -53,10 +53,31 @@ export type AllocationSlice = {
   pct: number;
 };
 
+export type TradeOutcome = {
+  symbol: string;
+  pnl: number;
+  tradeDate: string;
+};
+
+export type TransactionIntelligence = {
+  buyCount: number;
+  sellCount: number;
+  totalSharesBought: number;
+  totalSharesSold: number;
+  realizedProfits: number;
+  realizedLosses: number;
+  totalCharges: number;
+  bestTrade: TradeOutcome | null;
+  worstTrade: TradeOutcome | null;
+};
+
 export type PortfolioSummary = {
   holdings: HoldingSummary[];
   brokers: BrokerSummary[];
   sectorAllocation: AllocationSlice[];
+  lifetimeBuyAmount: number;
+  lifetimeSellAmount: number;
+  netCashInvested: number;
   totalInvested: number;
   totalCurrentValue: number;
   totalUnrealizedPnl: number;
@@ -64,6 +85,7 @@ export type PortfolioSummary = {
   totalDividends: number;
   totalPnl: number;
   totalPnlPct: number;
+  overallPnlPct: number;
   todayPnl: number;
   xirrPct: number | null;
   cagrPct: number | null;
@@ -71,6 +93,7 @@ export type PortfolioSummary = {
   lossMakingCount: number;
   topHoldingPct: number;
   concentrationRisk: "Low" | "Moderate" | "High";
+  txIntel: TransactionIntelligence;
 };
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -156,6 +179,17 @@ export function summarizePortfolio(
 
   const allFlows: CashFlowPoint[] = [];
   let earliestBuyDate: string | null = null;
+  let lifetimeBuyAmount = 0;
+  let lifetimeSellAmount = 0;
+  let buyCount = 0;
+  let sellCount = 0;
+  let totalSharesBought = 0;
+  let totalSharesSold = 0;
+  let realizedProfits = 0;
+  let realizedLosses = 0;
+  let totalCharges = 0;
+  let bestTrade: TradeOutcome | null = null;
+  let worstTrade: TradeOutcome | null = null;
 
   const rawSummaries = holdings.map((h) => {
     const txs = [...(byHolding.get(h.id) ?? [])].sort((a, b) =>
@@ -170,9 +204,15 @@ export function summarizePortfolio(
 
     for (const tx of txs) {
       const charges = (tx.brokerage ?? 0) + (tx.taxes ?? 0);
+      totalCharges += charges;
       if (tx.type === "buy" || tx.type === "rights") {
         if (!earliestBuyDate || tx.tradeDate < earliestBuyDate) earliestBuyDate = tx.tradeDate;
         const totalCost = tx.quantity * tx.price + charges;
+        if (tx.type === "buy") {
+          lifetimeBuyAmount += tx.quantity * tx.price;
+          buyCount += 1;
+          totalSharesBought += tx.quantity;
+        }
         lots.push({ qty: tx.quantity, unitCost: tx.quantity > 0 ? totalCost / tx.quantity : 0 });
         allFlows.push({ date: tx.tradeDate, amount: -totalCost });
       } else if (tx.type === "sell") {
@@ -186,8 +226,21 @@ export function summarizePortfolio(
           remainingToSell -= take;
           if (head.qty <= 1e-9) lots.shift();
         }
-        const netProceeds = tx.quantity * tx.price - charges;
-        realizedPnl += netProceeds - costRemoved;
+        const grossProceeds = tx.quantity * tx.price;
+        const netProceeds = grossProceeds - charges;
+        const tradePnl = round2(netProceeds - costRemoved);
+        lifetimeSellAmount += grossProceeds;
+        sellCount += 1;
+        totalSharesSold += tx.quantity;
+        realizedPnl += tradePnl;
+        if (tradePnl >= 0) realizedProfits += tradePnl;
+        else realizedLosses += tradePnl;
+        if (!bestTrade || tradePnl > bestTrade.pnl) {
+          bestTrade = { symbol: h.symbol, pnl: tradePnl, tradeDate: tx.tradeDate };
+        }
+        if (!worstTrade || tradePnl < worstTrade.pnl) {
+          worstTrade = { symbol: h.symbol, pnl: tradePnl, tradeDate: tx.tradeDate };
+        }
         allFlows.push({ date: tx.tradeDate, amount: netProceeds });
       } else if (tx.type === "dividend") {
         const div = tx.quantity * tx.price - charges;
@@ -264,6 +317,7 @@ export function summarizePortfolio(
   const totalDividends = round2(rawSummaries.reduce((a, s) => a + s.dividendsReceived, 0));
   const totalPnl = round2(totalUnrealizedPnl + totalRealizedPnl + totalDividends);
   const totalPnlPct = totalInvested > 0 ? round2((totalUnrealizedPnl / totalInvested) * 100) : 0;
+  const overallPnlPct = lifetimeBuyAmount > 0 ? round2((totalPnl / lifetimeBuyAmount) * 100) : 0;
   const todayPnl = round2(activeRaw.reduce((a, s) => a + s.todayPnl, 0));
 
   const holdingsWithAlloc = rawSummaries.map((s) => ({
@@ -335,6 +389,9 @@ export function summarizePortfolio(
     holdings: holdingsWithAlloc,
     brokers: brokerSummaries,
     sectorAllocation,
+    lifetimeBuyAmount: round2(lifetimeBuyAmount),
+    lifetimeSellAmount: round2(lifetimeSellAmount),
+    netCashInvested: round2(lifetimeBuyAmount - lifetimeSellAmount),
     totalInvested,
     totalCurrentValue,
     totalUnrealizedPnl,
@@ -342,6 +399,7 @@ export function summarizePortfolio(
     totalDividends,
     totalPnl,
     totalPnlPct,
+    overallPnlPct,
     todayPnl,
     xirrPct,
     cagrPct,
@@ -349,5 +407,16 @@ export function summarizePortfolio(
     lossMakingCount,
     topHoldingPct,
     concentrationRisk,
+    txIntel: {
+      buyCount,
+      sellCount,
+      totalSharesBought: round4(totalSharesBought),
+      totalSharesSold: round4(totalSharesSold),
+      realizedProfits: round2(realizedProfits),
+      realizedLosses: round2(realizedLosses),
+      totalCharges: round2(totalCharges),
+      bestTrade,
+      worstTrade,
+    },
   };
 }

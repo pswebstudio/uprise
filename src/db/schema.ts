@@ -587,6 +587,24 @@ export const investmentGoals = pgTable(
   ],
 );
 
+export const portfolioSnapshots = pgTable(
+  "portfolio_snapshots",
+  {
+    id: pk(),
+    userId: userRef(),
+    snapshotDate: date("snapshot_date", { mode: "string" }).notNull(),
+    investedAmount: doublePrecision("invested_amount").notNull(),
+    marketValue: doublePrecision("market_value").notNull(),
+    realizedPnl: doublePrecision("realized_pnl").notNull().default(0),
+    unrealizedPnl: doublePrecision("unrealized_pnl").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("portfolio_snapshots_user_date_uq").on(t.userId, t.snapshotDate),
+    index("portfolio_snapshots_user_date_idx").on(t.userId, t.snapshotDate),
+  ],
+);
+
 /* ───────── Daily cash flow ───────── */
 
 export const cashFlowEntries = pgTable(

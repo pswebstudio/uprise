@@ -39,10 +39,10 @@ import {
   saveWatchlistItem,
   updateCurrentPrice,
 } from "@/actions/investments";
-import { Bars } from "@/components/charts";
+import { Bars, TrendArea } from "@/components/charts";
 import { DeleteButton, Field, Modal, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
 import { Card, EmptyState, Progress, Stat } from "@/components/ui";
-import { fmtDate } from "@/lib/dates";
+import { addDays, fmtDate } from "@/lib/dates";
 import { SUPPORTED_BROKERS, type ImportPreview } from "@/lib/investment-import";
 import type { BrokerAccount, HoldingSummary, PortfolioSummary } from "@/lib/investments";
 
@@ -99,6 +99,15 @@ type ImportRow = {
   createdAt: string;
 };
 
+type SnapshotRow = {
+  id: string;
+  snapshotDate: string;
+  investedAmount: number;
+  marketValue: number;
+  realizedPnl: number;
+  unrealizedPnl: number;
+};
+
 type TabKey = "holdings" | "transactions" | "analytics" | "watchlist" | "goals" | "import";
 
 const money = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -135,6 +144,7 @@ export function InvestmentsManager({
   watchlist,
   goals,
   imports,
+  snapshots,
   today,
 }: {
   portfolio: PortfolioSummary;
@@ -143,6 +153,7 @@ export function InvestmentsManager({
   watchlist: WatchlistRow[];
   goals: GoalRow[];
   imports: ImportRow[];
+  snapshots: SnapshotRow[];
   today: string;
 }) {
   const { run, pending } = useRun();
@@ -151,9 +162,16 @@ export function InvestmentsManager({
   const [tab, setTab] = useState<TabKey>("holdings");
   const [search, setSearch] = useState("");
   const [brokerFilter, setBrokerFilter] = useState("all");
+  const [pnlFilter, setPnlFilter] = useState<"all" | "profit" | "loss">("all");
   const [showClosed, setShowClosed] = useState(false);
-  const [sortBy, setSortBy] = useState<"value" | "pnl" | "return" | "invested">("value");
+  const [sortBy, setSortBy] = useState<"value" | "pnl" | "return" | "invested" | "name">("value");
   const [groupBy, setGroupBy] = useState<"none" | "broker" | "sector">("none");
+
+  const [perfRange, setPerfRange] = useState<"today" | "7d" | "30d" | "90d" | "custom">("today");
+  const [perfFrom, setPerfFrom] = useState<string>(addDays(today, -30));
+  const [perfTo, setPerfTo] = useState<string>(today);
+  const [txFrom, setTxFrom] = useState<string>("");
+  const [txTo, setTxTo] = useState<string>("");
 
   const [holdingModal, setHoldingModal] = useState<{ open: boolean; edit?: HoldingSummary }>({ open: false });
   const [txModal, setTxModal] = useState<{ open: boolean; holdingId?: string; symbol?: string }>({ open: false });
@@ -178,6 +196,8 @@ export function InvestmentsManager({
     const q = search.trim().toLowerCase();
     const list = portfolio.holdings.filter((h) => {
       if (!showClosed && h.quantityHeld <= 0.0001) return false;
+      if (pnlFilter === "profit" && h.unrealizedPnl <= 0) return false;
+      if (pnlFilter === "loss" && h.unrealizedPnl >= 0) return false;
       if (brokerFilter !== "all" && (h.brokerAccountId ?? "manual") !== brokerFilter) return false;
       if (q && !`${h.symbol} ${h.companyName} ${h.sector} ${h.isin ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
@@ -186,9 +206,70 @@ export function InvestmentsManager({
       if (sortBy === "pnl") return b.unrealizedPnl - a.unrealizedPnl;
       if (sortBy === "return") return b.unrealizedPnlPct - a.unrealizedPnlPct;
       if (sortBy === "invested") return b.investedAmount - a.investedAmount;
+      if (sortBy === "name") return a.companyName.localeCompare(b.companyName);
       return b.currentValue - a.currentValue;
     });
-  }, [portfolio.holdings, showClosed, search, brokerFilter, sortBy]);
+  }, [portfolio.holdings, showClosed, pnlFilter, search, brokerFilter, sortBy]);
+
+  const filteredTransactions = useMemo(
+    () =>
+      transactions.filter((t) => {
+        if (txFrom && t.tradeDate < txFrom) return false;
+        if (txTo && t.tradeDate > txTo) return false;
+        return true;
+      }),
+    [transactions, txFrom, txTo],
+  );
+
+  const recentPerf = useMemo(() => {
+    if (perfRange === "today") {
+      const hasAnyDayChange = portfolio.holdings.some((h) => h.quantityHeld > 0.0001 && h.previousClose !== null);
+      if (!hasAnyDayChange) return { available: false as const, reason: "Previous close market data is unavailable for today's change." };
+      const pct = portfolio.totalCurrentValue > 0 ? Math.round((portfolio.todayPnl / portfolio.totalCurrentValue) * 10000) / 100 : 0;
+      return {
+        available: true as const,
+        amount: portfolio.todayPnl,
+        pct,
+        fromDate: today,
+        toDate: today,
+        chart: snapshots.slice(-30).map((s) => ({ label: fmtDate(s.snapshotDate), value: Math.round(s.marketValue) })),
+      };
+    }
+
+    const from =
+      perfRange === "7d"
+        ? addDays(today, -7)
+        : perfRange === "30d"
+          ? addDays(today, -30)
+          : perfRange === "90d"
+            ? addDays(today, -90)
+            : perfFrom;
+    const to = perfRange === "custom" ? perfTo : today;
+
+    const inRange = snapshots.filter((s) => s.snapshotDate >= from && s.snapshotDate <= to);
+    if (inRange.length < 2) {
+      return {
+        available: false as const,
+        reason: `Historical valuation snapshots are unavailable for ${from} to ${to}. Snapshots are recorded daily as you use UPRISE.`,
+      };
+    }
+
+    const first = inRange[0];
+    const last = inRange[inRange.length - 1];
+    const startPnl = first.realizedPnl + first.unrealizedPnl;
+    const endPnl = last.realizedPnl + last.unrealizedPnl;
+    const amount = Math.round((endPnl - startPnl) * 100) / 100;
+    const pct = first.marketValue > 0 ? Math.round((amount / first.marketValue) * 10000) / 100 : 0;
+
+    return {
+      available: true as const,
+      amount,
+      pct,
+      fromDate: first.snapshotDate,
+      toDate: last.snapshotDate,
+      chart: inRange.map((s) => ({ label: fmtDate(s.snapshotDate), value: Math.round(s.marketValue) })),
+    };
+  }, [perfRange, perfFrom, perfTo, today, snapshots, portfolio.holdings, portfolio.todayPnl, portfolio.totalCurrentValue]);
 
   const groupedHoldings = useMemo(() => {
     if (groupBy === "none") return [{ label: "", items: filteredHoldings }];
@@ -311,40 +392,120 @@ export function InvestmentsManager({
 
   return (
     <div className="space-y-6">
-      {/* Portfolio Overview KPIs */}
+      {/* 8 Portfolio Summary Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat
-          label="Currently invested"
-          value={`₹${money(portfolio.totalInvested)}`}
-          sub={`${activeHoldingsCount} active holdings · ${portfolio.profitableCount}W / ${portfolio.lossMakingCount}L`}
+          label="Lifetime buy amount"
+          value={`₹${money(portfolio.lifetimeBuyAmount)}`}
+          sub="All historical BUY trades (incl. sold)"
+          icon={ArrowUpRight}
+        />
+        <Stat
+          label="Lifetime sell amount"
+          value={`₹${money(portfolio.lifetimeSellAmount)}`}
+          sub="Total proceeds from SELL trades"
+          icon={ArrowDownLeft}
+        />
+        <Stat
+          label="Net cash invested"
+          value={`₹${money(portfolio.netCashInvested)}`}
+          sub="Buy − Sell cash flow (not cost basis)"
           icon={IndianRupee}
         />
         <Stat
-          label="Current value"
+          label="Current invested amount"
+          value={`₹${money(portfolio.totalInvested)}`}
+          sub={`FIFO cost of ${activeHoldingsCount} active holdings`}
+          icon={IndianRupee}
+          tone="accent"
+        />
+        <Stat
+          label="Current market value"
           value={`₹${money(portfolio.totalCurrentValue)}`}
-          sub={`Today: ${signedMoney(portfolio.todayPnl)}`}
+          sub={`${portfolio.profitableCount} profitable · ${portfolio.lossMakingCount} in loss`}
           icon={TrendingUp}
           tone="accent"
         />
         <Stat
-          label="Unrealised P&L"
+          label="Unrealized profit / loss"
           value={signedMoney(portfolio.totalUnrealizedPnl)}
-          sub={`${portfolio.totalPnlPct >= 0 ? "+" : ""}${portfolio.totalPnlPct.toFixed(2)}% · Realised ${signedMoney(portfolio.totalRealizedPnl)}`}
+          sub={`${portfolio.totalPnlPct >= 0 ? "+" : ""}${portfolio.totalPnlPct.toFixed(2)}% on unsold shares`}
           icon={portfolio.totalUnrealizedPnl >= 0 ? TrendingUp : TrendingDown}
           tone={portfolio.totalUnrealizedPnl >= 0 ? "accent" : "danger"}
         />
         <Stat
-          label="XIRR / CAGR"
-          value={portfolio.xirrPct !== null ? `${portfolio.xirrPct}%` : "—"}
-          sub={
-            portfolio.cagrPct !== null
-              ? `CAGR ${portfolio.cagrPct}% · Div ₹${money(portfolio.totalDividends)}`
-              : `Dividends ₹${money(portfolio.totalDividends)}`
-          }
+          label="Realized profit / loss"
+          value={signedMoney(portfolio.totalRealizedPnl)}
+          sub="Actual P&L from completed sells"
+          icon={portfolio.totalRealizedPnl >= 0 ? TrendingUp : TrendingDown}
+          tone={portfolio.totalRealizedPnl >= 0 ? "accent" : "danger"}
+        />
+        <Stat
+          label="Overall profit / loss"
+          value={signedMoney(portfolio.totalPnl)}
+          sub={`${portfolio.overallPnlPct >= 0 ? "+" : ""}${portfolio.overallPnlPct.toFixed(2)}% · XIRR ${portfolio.xirrPct !== null ? `${portfolio.xirrPct}%` : "—"}`}
           icon={Activity}
-          tone="accent"
+          tone={portfolio.totalPnl >= 0 ? "accent" : "danger"}
         />
       </div>
+
+      {/* Recent Performance */}
+      <Card
+        title="Recent performance"
+        action={
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { k: "today", l: "Today" },
+                { k: "7d", l: "7D" },
+                { k: "30d", l: "30D" },
+                { k: "90d", l: "90D" },
+                { k: "custom", l: "Custom" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.k}
+                type="button"
+                onClick={() => setPerfRange(opt.k)}
+                className={`rounded-[7px] px-2.5 py-1 text-[12px] font-medium transition ${
+                  perfRange === opt.k ? "bg-accent-soft text-accent" : "bg-surface2 text-muted hover:text-fg"
+                }`}
+              >
+                {opt.l}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        {perfRange === "custom" && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-[12px]">
+            <input type="date" value={perfFrom} onChange={(e) => setPerfFrom(e.target.value)} className="input h-8 w-36 py-1" />
+            <span className="text-muted">to</span>
+            <input type="date" value={perfTo} onChange={(e) => setPerfTo(e.target.value)} className="input h-8 w-36 py-1" />
+          </div>
+        )}
+        {!recentPerf.available ? (
+          <p className="text-[13px] text-muted">{recentPerf.reason}</p>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-[240px_1fr]">
+            <div className="flex flex-col justify-center">
+              <p className="text-[11.5px] text-muted">
+                {recentPerf.fromDate === recentPerf.toDate ? "Today's change" : `${fmtDate(recentPerf.fromDate)} – ${fmtDate(recentPerf.toDate)}`}
+              </p>
+              <p className={`mt-1 text-2xl font-semibold tabular-nums ${recentPerf.amount >= 0 ? "text-accent" : "text-danger"}`}>
+                {signedMoney(recentPerf.amount)}
+              </p>
+              <p className={`text-[12.5px] font-medium tabular-nums ${recentPerf.pct >= 0 ? "text-accent" : "text-danger"}`}>
+                {recentPerf.pct >= 0 ? "+" : ""}
+                {recentPerf.pct.toFixed(2)}%
+              </p>
+            </div>
+            {recentPerf.chart.length >= 2 && (
+              <TrendArea data={recentPerf.chart} series={[{ key: "value", name: "Portfolio value" }]} height={150} />
+            )}
+          </div>
+        )}
+      </Card>
 
       {/* Navigation Tabs + Quick Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
@@ -417,11 +578,17 @@ export function InvestmentsManager({
                 </option>
               ))}
             </select>
+            <select value={pnlFilter} onChange={(e) => setPnlFilter(e.target.value as typeof pnlFilter)} className="input h-9 w-36 py-1 text-[12.5px]">
+              <option value="all">P&amp;L: All</option>
+              <option value="profit">Profitable only</option>
+              <option value="loss">Loss-making only</option>
+            </select>
             <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="input h-9 w-36 py-1 text-[12.5px]">
               <option value="value">Sort: Value</option>
               <option value="pnl">Sort: P&amp;L</option>
               <option value="return">Sort: Return %</option>
               <option value="invested">Sort: Invested</option>
+              <option value="name">Sort: Company</option>
             </select>
             <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as typeof groupBy)} className="input h-9 w-36 py-1 text-[12.5px]">
               <option value="none">Group: None</option>
@@ -593,28 +760,45 @@ export function InvestmentsManager({
 
       {/* TAB 2: TRANSACTIONS & CORPORATE ACTIONS */}
       {tab === "transactions" && (
-        <Card
-          title="Transaction & corporate action ledger"
-          action={
-            portfolio.holdings.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  setTxType("buy");
-                  setTxModal({ open: true, holdingId: portfolio.holdings[0].id, symbol: portfolio.holdings[0].symbol });
-                }}
-              >
-                <Plus size={14} /> Log transaction
-              </button>
-            )
-          }
-        >
-          {transactions.length === 0 ? (
-            <p className="text-[13px] text-muted">Buy, sell, dividend, bonus, split, and corporate action records appear here.</p>
-          ) : (
-            <div className="divide-y divide-line">
-              {transactions.map((t) => {
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <Stat label="BUY / SELL trades" value={`${portfolio.txIntel.buyCount} / ${portfolio.txIntel.sellCount}`} sub={`${portfolio.txIntel.totalSharesBought} bought · ${portfolio.txIntel.totalSharesSold} sold`} icon={Activity} />
+            <Stat label="Realized profits" value={`+₹${money(portfolio.txIntel.realizedProfits)}`} sub="Winning completed trades" icon={TrendingUp} tone="accent" />
+            <Stat label="Realized losses" value={`-₹${money(Math.abs(portfolio.txIntel.realizedLosses))}`} sub={`Charges ₹${money(portfolio.txIntel.totalCharges)}`} icon={TrendingDown} tone="danger" />
+            <Stat
+              label="Best / Worst trade"
+              value={portfolio.txIntel.bestTrade ? `${portfolio.txIntel.bestTrade.symbol} (${signedMoney(portfolio.txIntel.bestTrade.pnl)})` : "—"}
+              sub={portfolio.txIntel.worstTrade ? `Worst: ${portfolio.txIntel.worstTrade.symbol} (${signedMoney(portfolio.txIntel.worstTrade.pnl)})` : "No completed sells yet"}
+              icon={IndianRupee}
+            />
+          </div>
+
+          <Card
+            title="Transaction & corporate action ledger"
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <input type="date" value={txFrom} onChange={(e) => setTxFrom(e.target.value)} aria-label="From date" className="input h-8 w-36 py-1 text-[12px]" />
+                <input type="date" value={txTo} onChange={(e) => setTxTo(e.target.value)} aria-label="To date" className="input h-8 w-36 py-1 text-[12px]" />
+                {portfolio.holdings.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      setTxType("buy");
+                      setTxModal({ open: true, holdingId: portfolio.holdings[0].id, symbol: portfolio.holdings[0].symbol });
+                    }}
+                  >
+                    <Plus size={14} /> Log transaction
+                  </button>
+                )}
+              </div>
+            }
+          >
+            {filteredTransactions.length === 0 ? (
+              <p className="text-[13px] text-muted">Buy, sell, dividend, bonus, split, and corporate action records appear here.</p>
+            ) : (
+              <div className="divide-y divide-line">
+                {filteredTransactions.map((t) => {
                 const net = t.quantity * t.price + (t.type === "buy" ? t.brokerage + t.taxes : -(t.brokerage + t.taxes));
                 return (
                   <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
@@ -643,7 +827,8 @@ export function InvestmentsManager({
               })}
             </div>
           )}
-        </Card>
+          </Card>
+        </div>
       )}
 
       {/* TAB 3: ANALYTICS & BROKERS */}
