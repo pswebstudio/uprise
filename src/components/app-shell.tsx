@@ -7,17 +7,23 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
   BarChart3,
   Bell,
+  BookMarked,
   BookOpen,
+  Calculator,
   CalendarClock,
   CalendarDays,
   Check,
+  Compass,
+  GitBranch,
   LayoutDashboard,
+  Lightbulb,
   LogOut,
   Menu,
   Moon,
   Repeat,
   Settings,
   ShieldBan,
+  ShieldCheck,
   Sparkles,
   Sun,
   Target,
@@ -25,27 +31,58 @@ import {
   TrendingUp,
   Trophy,
   Wallet,
+  CalendarCheck2,
   X,
 } from "lucide-react";
 import { logout } from "@/actions/auth";
 import { setTheme } from "@/actions/settings";
 
-const NAV = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/today", label: "My Day", icon: Sun },
-  { href: "/routine", label: "Daily Routine", icon: CalendarClock },
-  { href: "/habits", label: "Habits", icon: Repeat },
-  { href: "/bad-habits", label: "Break Bad Habits", icon: ShieldBan },
-  { href: "/goals", label: "Goals & Future Vision", icon: Target, also: ["/vision"] },
-  { href: "/investments", label: "Share Investments", icon: TrendingUp },
-  { href: "/cash-flow", label: "Daily Cash Flow", icon: Wallet },
-  { href: "/focus", label: "Tasks", icon: Timer },
-  { href: "/journal", label: "Journal", icon: BookOpen },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/achievements", label: "Achievements", icon: Trophy },
-  { href: "/coach", label: "AI Coach", icon: Sparkles },
-  { href: "/settings", label: "Settings", icon: Settings },
+type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; also?: string[] };
+
+const NAV_GROUPS: { title?: string; items: NavItem[] }[] = [
+  {
+    items: [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }],
+  },
+  {
+    title: "My Life",
+    items: [
+      { href: "/today", label: "My Day", icon: Sun },
+      { href: "/routine", label: "Daily Routine", icon: CalendarClock },
+      { href: "/habits", label: "Habits", icon: Repeat },
+      { href: "/bad-habits", label: "Break Bad Habits", icon: ShieldBan },
+      { href: "/goals", label: "Goals & Future Vision", icon: Target, also: ["/vision"] },
+      { href: "/focus", label: "Tasks & Focus", icon: Timer },
+      { href: "/journal", label: "Journal", icon: BookOpen },
+      { href: "/decisions", label: "Decision Journal", icon: BookMarked },
+      { href: "/calendar", label: "Calendar", icon: CalendarDays },
+    ],
+  },
+  {
+    title: "My Money",
+    items: [
+      { href: "/cash-flow", label: "Daily Cash Flow", icon: Wallet },
+      { href: "/investments", label: "Share Investments", icon: TrendingUp },
+      { href: "/financial-health", label: "Financial Health", icon: ShieldCheck },
+      { href: "/what-if", label: "What-If Simulator", icon: Calculator },
+    ],
+  },
+  {
+    title: "My Progress",
+    items: [
+      { href: "/analytics", label: "Analytics", icon: BarChart3 },
+      { href: "/timeline", label: "Life Progress Timeline", icon: GitBranch },
+      { href: "/patterns", label: "Personal Pattern Detector", icon: Lightbulb },
+      { href: "/future-self", label: "Future Self Simulator", icon: Compass },
+      { href: "/weekly-review", label: "Weekly Life Review", icon: CalendarCheck2 },
+      { href: "/achievements", label: "Achievements", icon: Trophy },
+    ],
+  },
+  {
+    items: [
+      { href: "/coach", label: "AI Coach", icon: Sparkles },
+      { href: "/settings", label: "Settings", icon: Settings },
+    ],
+  },
 ];
 
 type Notif = { id: string; title: string; body: string | null; link: string | null; readAt: string | null; createdAt: string };
@@ -147,16 +184,25 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
         <Image src="/icon.png" alt="" width={32} height={32} priority className="size-8 rounded-[9px] object-contain" />
         <span className="text-[15px] font-semibold tracking-tight">Uprise</span>
       </Link>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
-        {NAV.map((n) => {
-          const active = path === n.href || path.startsWith(n.href + "/") || n.also?.some((a) => path.startsWith(a));
-          return (
-            <Link key={n.href} href={n.href} className={`flex items-center gap-3 rounded-[9px] px-3 py-2 text-[13px] font-medium transition ${active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
-              <n.icon size={16} />
-              {n.label}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-4">
+        {NAV_GROUPS.map((group, idx) => (
+          <div key={group.title ?? idx} className="space-y-0.5">
+            {group.title && (
+              <p className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted/80">
+                {group.title}
+              </p>
+            )}
+            {group.items.map((n) => {
+              const active = path === n.href || path.startsWith(n.href + "/") || n.also?.some((a) => path.startsWith(a));
+              return (
+                <Link key={n.href} href={n.href} className={`flex items-center gap-3 rounded-[9px] px-3 py-2 text-[13px] font-medium transition ${active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
+                  <n.icon size={16} />
+                  {n.label}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
       <div className="border-t border-line p-3">
         <div className="flex items-center gap-2.5 rounded-[9px] px-2 py-1.5">
