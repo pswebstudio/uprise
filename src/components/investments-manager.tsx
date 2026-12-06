@@ -31,6 +31,8 @@ import {
   deleteWatchlistItem,
   previewStatementImport,
   refreshMarketPrices,
+  resetAllInvestments,
+  rollbackStatementImport,
   saveBrokerAccount,
   saveHolding,
   saveInvestmentGoal,
@@ -1044,7 +1046,18 @@ export function InvestmentsManager({
             </Card>
           </div>
 
-          <Card title="Import history">
+          <Card
+            title="Import history"
+            action={
+              (portfolio.holdings.length > 0 || imports.length > 0) && (
+                <DeleteButton
+                  action={() => resetAllInvestments()}
+                  label="Reset all"
+                  confirmText="Reset all share holdings, transactions, and import history? This cannot be undone."
+                />
+              )
+            }
+          >
             {imports.length === 0 ? (
               <p className="text-[13px] text-muted">No statement imports recorded yet.</p>
             ) : (
@@ -1057,9 +1070,16 @@ export function InvestmentsManager({
                         · {imp.broker} ({imp.statementType})
                       </span>
                     </div>
-                    <div className="text-muted tabular-nums">
-                      {imp.importedCount} imported · {imp.skippedCount} skipped · {imp.failedCount} failed ·{" "}
-                      {fmtDate(imp.createdAt.slice(0, 10))}
+                    <div className="flex items-center gap-3 text-muted tabular-nums">
+                      <span>
+                        {imp.importedCount} imported · {imp.skippedCount} skipped · {imp.failedCount} failed ·{" "}
+                        {fmtDate(imp.createdAt.slice(0, 10))}
+                      </span>
+                      <DeleteButton
+                        action={() => rollbackStatementImport(imp.id)}
+                        label="Undo"
+                        confirmText={`Undo import "${imp.fileName}" and remove its transactions?`}
+                      />
                     </div>
                   </div>
                 ))}

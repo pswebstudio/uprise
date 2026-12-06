@@ -618,3 +618,55 @@ export async function deleteInvestmentGoal(goalId: string) {
     await db.delete(investmentGoals).where(and(eq(investmentGoals.id, id.parse(goalId)), eq(investmentGoals.userId, u.id)));
   });
 }
+
+/* ───────── Reset / Rollback Imports ───────── */
+
+export async function rollbackStatementImport(importId: string) {
+  return guard(async (u) => {
+    const parsedId = id.parse(importId);
+    await db.transaction(async (tx) => {
+      const [imp] = await tx
+        .select()
+        .from(investmentImports)
+        .where(and(eq(investmentImports.id, parsedId), eq(investmentImports.userId, u.id)))
+        .limit(1);
+      if (!imp) fail("Import record not found.");
+
+      const sourceRef = `${imp.broker}:${imp.fileName}`;
+      await tx
+        .delete(shareTransactions)
+        .where(and(eq(shareTransactions.userId, u.id), eq(shareTransactions.sourceRef, sourceRef)));
+
+      // Clean up holdings that no longer have any transactions
+      const remainingTx = await tx
+        .select({ holdingId: shareTransactions.holdingId })
+        .from(shareTransactions)
+        .where(eq(shareTransactions.userId, u.id));
+      const activeIds = new Set(remainingTx.map((t) => t.holdingId));
+      const allHoldings = await tx
+        .select({ id: shareHoldings.id })
+        .from(shareHoldings)
+        .where(eq(shareHoldings.userId, u.id));
+      const orphanIds = allHoldings.filter((h) => !activeIds.has(h.id)).map((h) => h.id);
+      if (orphanIds.length > 0) {
+        await tx
+          .delete(shareHoldings)
+          .where(and(eq(shareHoldings.userId, u.id), inArray(shareHoldings.id, orphanIds)));
+      }
+
+      await tx
+        .delete(investmentImports)
+        .where(and(eq(investmentImports.id, parsedId), eq(investmentImports.userId, u.id)));
+    });
+  });
+}
+
+export async function resetAllInvestments() {
+  return guard(async (u) => {
+    await db.transaction(async (tx) => {
+      await tx.delete(shareTransactions).where(eq(shareTransactions.userId, u.id));
+      await tx.delete(shareHoldings).where(eq(shareHoldings.userId, u.id));
+      await tx.delete(investmentImports).where(eq(investmentImports.userId, u.id));
+    });
+  });
+}
