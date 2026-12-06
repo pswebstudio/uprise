@@ -14,7 +14,7 @@ import {
 } from "@/db/schema";
 import { fail, guard } from "@/lib/action";
 import { todayIn } from "@/lib/dates";
-import { parseHoldingsCsv, parseStatementBuffer, SUPPORTED_BROKERS, type BrokerName, type ImportPreview } from "@/lib/investment-import";
+import { parseHoldingsCsv, SUPPORTED_BROKERS } from "@/lib/investment-import";
 import { fetchIndianStockQuote } from "@/lib/market-data";
 import { dateStr, id, oneOf, optDate, optStr, str } from "@/lib/validators";
 
@@ -247,31 +247,6 @@ export async function deleteTransaction(txId: string) {
 }
 
 /* ───────── Multi-Broker Import Engine ───────── */
-
-export async function previewStatementImport(formData: FormData) {
-  return guard(async (u): Promise<ImportPreview & { duplicateCount: number }> => {
-    const file = formData.get("file");
-    if (!(file instanceof File)) fail("Choose a statement file (CSV, XLSX, XLS, XLSM, TXT, or JSON).");
-    const brokerRaw = formData.get("broker");
-    const broker = typeof brokerRaw === "string" && SUPPORTED_BROKERS.includes(brokerRaw as BrokerName) ? (brokerRaw as BrokerName) : undefined;
-
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const preview = parseStatementBuffer(file.name, buffer, broker);
-
-    const hashes = preview.rows.map((r) => r.dedupeHash);
-    let duplicateCount = 0;
-    if (hashes.length > 0) {
-      const existing = await db
-        .select({ dedupeHash: shareTransactions.dedupeHash })
-        .from(shareTransactions)
-        .where(and(eq(shareTransactions.userId, u.id), inArray(shareTransactions.dedupeHash, hashes)));
-      const existingSet = new Set(existing.map((e) => e.dedupeHash).filter(Boolean));
-      duplicateCount = preview.rows.filter((r) => existingSet.has(r.dedupeHash)).length;
-    }
-
-    return { ...preview, duplicateCount };
-  });
-}
 
 export async function confirmStatementImport(input: unknown) {
   return guard(async (u) => {

@@ -29,7 +29,6 @@ import {
   deleteInvestmentGoal,
   deleteTransaction,
   deleteWatchlistItem,
-  previewStatementImport,
   refreshMarketPrices,
   resetAllInvestments,
   rollbackStatementImport,
@@ -300,13 +299,20 @@ export function InvestmentsManager({
       const fd = new FormData();
       fd.append("file", file);
       fd.append("broker", importBroker);
-      const res = await previewStatementImport(fd);
-      if (!res.ok) {
-        toast("error", res.error);
+      const response = await fetch("/api/share-import/preview", {
+        method: "POST",
+        body: fd,
+      });
+      const result = (await response.json()) as {
+        data?: ImportPreview & { duplicateCount: number };
+        error?: string;
+      };
+      if (!response.ok) {
+        toast("error", result.error ?? "Failed to upload statement file.");
         return;
       }
-      if (res.data) {
-        setPreview({ ...res.data, fileName: file.name });
+      if (result.data) {
+        setPreview({ ...result.data, fileName: file.name });
       }
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "Failed to upload statement file.");
