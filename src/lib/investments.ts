@@ -256,18 +256,20 @@ export function summarizePortfolio(
     };
   });
 
-  const totalInvested = round2(rawSummaries.reduce((a, s) => a + s.investedAmount, 0));
-  const totalCurrentValue = round2(rawSummaries.reduce((a, s) => a + s.currentValue, 0));
+  const activeRaw = rawSummaries.filter((s) => s.quantityHeld > 0.0001);
+  const totalInvested = round2(activeRaw.reduce((a, s) => a + s.investedAmount, 0));
+  const totalCurrentValue = round2(activeRaw.reduce((a, s) => a + s.currentValue, 0));
   const totalUnrealizedPnl = round2(totalCurrentValue - totalInvested);
   const totalRealizedPnl = round2(rawSummaries.reduce((a, s) => a + s.realizedPnl, 0));
   const totalDividends = round2(rawSummaries.reduce((a, s) => a + s.dividendsReceived, 0));
   const totalPnl = round2(totalUnrealizedPnl + totalRealizedPnl + totalDividends);
   const totalPnlPct = totalInvested > 0 ? round2((totalUnrealizedPnl / totalInvested) * 100) : 0;
-  const todayPnl = round2(rawSummaries.reduce((a, s) => a + s.todayPnl, 0));
+  const todayPnl = round2(activeRaw.reduce((a, s) => a + s.todayPnl, 0));
 
   const holdingsWithAlloc = rawSummaries.map((s) => ({
     ...s,
-    allocationPct: totalCurrentValue > 0 ? round2((s.currentValue / totalCurrentValue) * 100) : 0,
+    allocationPct:
+      s.quantityHeld > 0.0001 && totalCurrentValue > 0 ? round2((s.currentValue / totalCurrentValue) * 100) : 0,
   }));
 
   // Broker-wise summary
@@ -323,8 +325,8 @@ export function summarizePortfolio(
     }
   }
 
-  const profitableCount = holdingsWithAlloc.filter((h) => h.unrealizedPnl > 0).length;
-  const lossMakingCount = holdingsWithAlloc.filter((h) => h.unrealizedPnl < 0).length;
+  const profitableCount = holdingsWithAlloc.filter((h) => h.quantityHeld > 0.0001 && h.unrealizedPnl > 0).length;
+  const lossMakingCount = holdingsWithAlloc.filter((h) => h.quantityHeld > 0.0001 && h.unrealizedPnl < 0).length;
   const topHoldingPct = holdingsWithAlloc.reduce((m, h) => Math.max(m, h.allocationPct), 0);
   const concentrationRisk: "Low" | "Moderate" | "High" =
     topHoldingPct >= 35 ? "High" : topHoldingPct >= 20 ? "Moderate" : "Low";

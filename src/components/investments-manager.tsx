@@ -149,6 +149,7 @@ export function InvestmentsManager({
   const [tab, setTab] = useState<TabKey>("holdings");
   const [search, setSearch] = useState("");
   const [brokerFilter, setBrokerFilter] = useState("all");
+  const [showClosed, setShowClosed] = useState(false);
   const [sortBy, setSortBy] = useState<"value" | "pnl" | "return" | "invested">("value");
   const [groupBy, setGroupBy] = useState<"none" | "broker" | "sector">("none");
 
@@ -166,9 +167,15 @@ export function InvestmentsManager({
   const [importAccountId, setImportAccountId] = useState<string>("");
   const [preview, setPreview] = useState<(ImportPreview & { duplicateCount: number; fileName: string }) | null>(null);
 
+  const activeHoldingsCount = useMemo(
+    () => portfolio.holdings.filter((h) => h.quantityHeld > 0.0001).length,
+    [portfolio.holdings],
+  );
+
   const filteredHoldings = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = portfolio.holdings.filter((h) => {
+      if (!showClosed && h.quantityHeld <= 0.0001) return false;
       if (brokerFilter !== "all" && (h.brokerAccountId ?? "manual") !== brokerFilter) return false;
       if (q && !`${h.symbol} ${h.companyName} ${h.sector} ${h.isin ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
@@ -179,7 +186,7 @@ export function InvestmentsManager({
       if (sortBy === "invested") return b.investedAmount - a.investedAmount;
       return b.currentValue - a.currentValue;
     });
-  }, [portfolio.holdings, search, brokerFilter, sortBy]);
+  }, [portfolio.holdings, showClosed, search, brokerFilter, sortBy]);
 
   const groupedHoldings = useMemo(() => {
     if (groupBy === "none") return [{ label: "", items: filteredHoldings }];
@@ -292,7 +299,7 @@ export function InvestmentsManager({
   };
 
   const TABS: { key: TabKey; label: string }[] = [
-    { key: "holdings", label: `Holdings (${portfolio.holdings.length})` },
+    { key: "holdings", label: `Holdings (${activeHoldingsCount})` },
     { key: "transactions", label: `Transactions (${transactions.length})` },
     { key: "analytics", label: "Analytics & Brokers" },
     { key: "watchlist", label: `Watchlist (${watchlist.length})` },
@@ -305,9 +312,9 @@ export function InvestmentsManager({
       {/* Portfolio Overview KPIs */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat
-          label="Total invested"
+          label="Currently invested"
           value={`₹${money(portfolio.totalInvested)}`}
-          sub={`${portfolio.holdings.length} holdings · ${portfolio.profitableCount}W / ${portfolio.lossMakingCount}L`}
+          sub={`${activeHoldingsCount} active holdings · ${portfolio.profitableCount}W / ${portfolio.lossMakingCount}L`}
           icon={IndianRupee}
         />
         <Stat
@@ -419,6 +426,15 @@ export function InvestmentsManager({
               <option value="broker">Group: Broker</option>
               <option value="sector">Group: Sector</option>
             </select>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-muted">
+              <input
+                type="checkbox"
+                checked={showClosed}
+                onChange={(e) => setShowClosed(e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              Show closed (0 qty)
+            </label>
           </div>
 
           {filteredHoldings.length === 0 ? (
