@@ -1,6 +1,12 @@
 export type MarketQuote = {
   symbol: string;
   price: number;
+  previousClose: number | null;
+  dayChange: number | null;
+  dayChangePct: number | null;
+  sector: string | null;
+  isin: string | null;
+  exchange: "NSE" | "BSE";
   provider: "IndianAPI";
 };
 
@@ -10,9 +16,8 @@ function numericPrice(value: unknown): number | null {
 }
 
 /**
- * Fetches an Indian equity quote through IndianAPI.
- * Keep the API key server-side. The provider's free tier has a limited credit
- * allowance, so callers should cache quotes before making another request.
+ * Modular Indian equity quote provider (IndianAPI).
+ * Replaceable without changing portfolio accounting.
  */
 export async function fetchIndianStockQuote(symbol: string): Promise<MarketQuote> {
   const apiKey = process.env.INDIANAPI_API_KEY;
@@ -36,16 +41,43 @@ export async function fetchIndianStockQuote(symbol: string): Promise<MarketQuote
   const payload: unknown = await response.json();
   if (!payload || typeof payload !== "object") throw new Error("The market-data provider returned an invalid response.");
 
-  const data = payload as { currentPrice?: unknown };
+  const data = payload as Record<string, unknown>;
   const currentPrice = data.currentPrice;
   let price: number | null = null;
+  let exchange: "NSE" | "BSE" = "NSE";
   if (currentPrice && typeof currentPrice === "object") {
     const prices = currentPrice as Record<string, unknown>;
-    price = numericPrice(prices.NSE) ?? numericPrice(prices.BSE);
+    const nse = numericPrice(prices.NSE);
+    const bse = numericPrice(prices.BSE);
+    if (nse !== null) {
+      price = nse;
+      exchange = "NSE";
+    } else if (bse !== null) {
+      price = bse;
+      exchange = "BSE";
+    }
   } else {
     price = numericPrice(currentPrice);
   }
 
   if (price === null) throw new Error("No NSE/BSE price was returned for " + symbol + ". Check the ticker symbol.");
-  return { symbol, price, provider: "IndianAPI" };
+
+  const pctChange = typeof data.percentChange === "number" ? data.percentChange : typeof data.percentChange === "string" ? Number(data.percentChange) : null;
+  const validPct = pctChange !== null && Number.isFinite(pctChange) ? pctChange : null;
+  const previousClose = validPct !== null && validPct !== -100 ? Math.round((price / (1 + validPct / 100)) * 100) / 100 : null;
+  const dayChange = previousClose !== null ? Math.round((price - previousClose) * 100) / 100 : null;
+  const sector = typeof data.industry === "string" && data.industry.trim() ? data.industry.trim() : null;
+  const isin = typeof data.isin === "string" && data.isin.trim() ? data.isin.trim() : null;
+
+  return {
+    symbol,
+    price,
+    previousClose,
+    dayChange,
+    dayChangePct: validPct,
+    sector,
+    isin,
+    exchange,
+    provider: "IndianAPI",
+  };
 }

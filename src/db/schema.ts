@@ -428,14 +428,38 @@ export const notifications = pgTable(
 
 /* ───────── Share investments ───────── */
 
+export const brokerAccounts = pgTable(
+  "broker_accounts",
+  {
+    id: pk(),
+    userId: userRef(),
+    broker: text("broker").notNull(),
+    accountLabel: text("account_label").notNull(),
+    clientId: text("client_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("broker_accounts_user_label_uq").on(t.userId, t.broker, t.accountLabel),
+    index("broker_accounts_user_idx").on(t.userId),
+  ],
+);
+
 export const shareHoldings = pgTable(
   "share_holdings",
   {
     id: pk(),
     userId: userRef(),
+    brokerAccountId: uuid("broker_account_id").references(() => brokerAccounts.id, { onDelete: "set null" }),
     symbol: text("symbol").notNull(),
     companyName: text("company_name").notNull(),
+    exchange: text("exchange").notNull().default("NSE"),
+    isin: text("isin"),
+    sector: text("sector").notNull().default("Equity"),
     currentPrice: doublePrecision("current_price"),
+    previousClose: doublePrecision("previous_close"),
+    dayChange: doublePrecision("day_change"),
+    dayChangePct: doublePrecision("day_change_pct"),
+    brokerReportedPnl: doublePrecision("broker_reported_pnl"),
     marketPriceUpdatedAt: ts("market_price_updated_at"),
     marketPriceSource: text("market_price_source"),
     notes: text("notes"),
@@ -456,17 +480,25 @@ export const shareTransactions = pgTable(
     holdingId: uuid("holding_id")
       .notNull()
       .references(() => shareHoldings.id, { onDelete: "cascade" }),
-    type: text("type").notNull(), // buy | sell
+    brokerAccountId: uuid("broker_account_id").references(() => brokerAccounts.id, { onDelete: "set null" }),
+    type: text("type").notNull(), // buy | sell | dividend | bonus | split | rights | merger | demerger | other
     quantity: doublePrecision("quantity").notNull(),
     price: doublePrecision("price").notNull(),
+    brokerage: doublePrecision("brokerage").notNull().default(0),
+    taxes: doublePrecision("taxes").notNull().default(0),
+    splitRatio: doublePrecision("split_ratio"),
+    exDate: date("ex_date", { mode: "string" }),
     tradeDate: date("trade_date", { mode: "string" }).notNull(),
+    sourceRef: text("source_ref"),
+    dedupeHash: text("dedupe_hash"),
     notes: text("notes"),
     createdAt: createdAt(),
   },
   (t) => [
     index("share_tx_user_idx").on(t.userId),
     index("share_tx_holding_idx").on(t.holdingId),
-    check("share_tx_type_chk", sql`${t.type} in ('buy','sell')`),
+    index("share_tx_dedupe_idx").on(t.userId, t.dedupeHash),
+    check("share_tx_type_chk", sql`${t.type} in ('buy','sell','dividend','bonus','split','rights','merger','demerger','other')`),
     check("share_tx_qty_chk", sql`${t.quantity} > 0`),
     check("share_tx_price_chk", sql`${t.price} >= 0`),
   ],
@@ -479,10 +511,80 @@ export const marketQuotes = pgTable(
   {
     symbol: text("symbol").primaryKey(),
     currentPrice: doublePrecision("current_price").notNull(),
+    previousClose: doublePrecision("previous_close"),
+    dayChange: doublePrecision("day_change"),
+    dayChangePct: doublePrecision("day_change_pct"),
+    sector: text("sector"),
+    isin: text("isin"),
+    exchange: text("exchange"),
     provider: text("provider").notNull(),
     fetchedAt: ts("fetched_at").notNull().defaultNow(),
   },
   (t) => [check("market_quotes_price_chk", sql`${t.currentPrice} > 0`)],
+);
+
+/* ───────── Investment imports, watchlist, goals ───────── */
+
+export const investmentImports = pgTable(
+  "investment_imports",
+  {
+    id: pk(),
+    userId: userRef(),
+    brokerAccountId: uuid("broker_account_id").references(() => brokerAccounts.id, { onDelete: "set null" }),
+    broker: text("broker").notNull(),
+    fileName: text("file_name").notNull(),
+    fileType: text("file_type").notNull(),
+    statementType: text("statement_type").notNull(), // holdings | tradebook
+    totalRows: integer("total_rows").notNull().default(0),
+    importedCount: integer("imported_count").notNull().default(0),
+    skippedCount: integer("skipped_count").notNull().default(0),
+    failedCount: integer("failed_count").notNull().default(0),
+    errors: jsonb("errors").$type<{ row: number; message: string }[]>().notNull().default([]),
+    createdAt: createdAt(),
+  },
+  (t) => [index("inv_imports_user_idx").on(t.userId, t.createdAt)],
+);
+
+export const investmentWatchlist = pgTable(
+  "investment_watchlist",
+  {
+    id: pk(),
+    userId: userRef(),
+    symbol: text("symbol").notNull(),
+    companyName: text("company_name").notNull(),
+    exchange: text("exchange").notNull().default("NSE"),
+    sector: text("sector").notNull().default("Equity"),
+    currentPrice: doublePrecision("current_price"),
+    previousClose: doublePrecision("previous_close"),
+    targetPrice: doublePrecision("target_price"),
+    alertPrice: doublePrecision("alert_price"),
+    notes: text("notes"),
+    lastUpdatedAt: ts("last_updated_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("inv_watchlist_user_symbol_uq").on(t.userId, t.symbol),
+    index("inv_watchlist_user_idx").on(t.userId),
+  ],
+);
+
+export const investmentGoals = pgTable(
+  "investment_goals",
+  {
+    id: pk(),
+    userId: userRef(),
+    title: text("title").notNull(),
+    goalType: text("goal_type").notNull().default("portfolio_value"), // portfolio_value | profit_target | invested_amount | monthly_sip
+    targetAmount: doublePrecision("target_amount").notNull(),
+    monthlyContribution: doublePrecision("monthly_contribution").notNull().default(0),
+    targetDate: date("target_date", { mode: "string" }),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("inv_goals_user_idx").on(t.userId),
+    check("inv_goals_target_chk", sql`${t.targetAmount} > 0`),
+  ],
 );
 
 /* ───────── Daily cash flow ───────── */

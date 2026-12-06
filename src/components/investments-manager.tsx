@@ -1,45 +1,117 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Download, Edit3, IndianRupee, Plus, RefreshCw, TrendingDown, TrendingUp, Upload } from "lucide-react";
-import { addTransaction, deleteHolding, deleteTransaction, importHoldingsCsv, refreshMarketPrices, saveHolding, updateCurrentPrice } from "@/actions/investments";
+import { useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+import {
+  Activity,
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Building2,
+  Download,
+  Edit3,
+  Eye,
+  FileSpreadsheet,
+  IndianRupee,
+  Plus,
+  RefreshCw,
+  Search,
+  Target,
+  TrendingDown,
+  TrendingUp,
+  Upload,
+} from "lucide-react";
+import {
+  addTransaction,
+  confirmStatementImport,
+  deleteBrokerAccount,
+  deleteHolding,
+  deleteInvestmentGoal,
+  deleteTransaction,
+  deleteWatchlistItem,
+  previewStatementImport,
+  refreshMarketPrices,
+  saveBrokerAccount,
+  saveHolding,
+  saveInvestmentGoal,
+  saveWatchlistItem,
+  updateCurrentPrice,
+} from "@/actions/investments";
+import { Bars } from "@/components/charts";
 import { DeleteButton, Field, Modal, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
-import { Card, EmptyState, Stat } from "@/components/ui";
+import { Card, EmptyState, Progress, Stat } from "@/components/ui";
 import { fmtDate } from "@/lib/dates";
-import type { HoldingSummary, PortfolioSummary } from "@/lib/investments";
+import { SUPPORTED_BROKERS, type ImportPreview } from "@/lib/investment-import";
+import type { BrokerAccount, HoldingSummary, PortfolioSummary } from "@/lib/investments";
 
 type TxRow = {
   id: string;
   holdingId: string;
   symbol: string;
   companyName: string;
+  brokerName: string;
   type: string;
   quantity: number;
   price: number;
+  brokerage: number;
+  taxes: number;
+  splitRatio: number | null;
+  exDate: string | null;
   tradeDate: string;
+  sourceRef: string | null;
   notes: string | null;
 };
 
-const money = (n: number) =>
-  n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+type WatchlistRow = {
+  id: string;
+  symbol: string;
+  companyName: string;
+  exchange: string;
+  sector: string;
+  currentPrice: number | null;
+  targetPrice: number | null;
+  alertPrice: number | null;
+  notes: string | null;
+};
 
+type GoalRow = {
+  id: string;
+  title: string;
+  goalType: string;
+  targetAmount: number;
+  monthlyContribution: number;
+  targetDate: string | null;
+  notes: string | null;
+};
+
+type ImportRow = {
+  id: string;
+  broker: string;
+  fileName: string;
+  fileType: string;
+  statementType: string;
+  totalRows: number;
+  importedCount: number;
+  skippedCount: number;
+  failedCount: number;
+  createdAt: string;
+};
+
+type TabKey = "holdings" | "transactions" | "analytics" | "watchlist" | "goals" | "import";
+
+const money = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const signedMoney = (n: number) => `${n >= 0 ? "+" : "-"}₹${money(Math.abs(n))}`;
 
 function ShareLogo({ symbol, companyName }: { symbol: string; companyName: string }) {
   const [failed, setFailed] = useState(false);
   const initials = symbol.replace(/[^A-Z0-9]/gi, "").slice(0, 2).toUpperCase() || "SH";
-
   if (failed) {
     return (
-      <div
-        className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-[11px] font-bold tracking-wide text-accent"
-        aria-hidden="true"
-      >
+      <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-[11px] font-bold tracking-wide text-accent">
         {initials}
       </div>
     );
   }
-
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -57,324 +129,987 @@ function ShareLogo({ symbol, companyName }: { symbol: string; companyName: strin
 export function InvestmentsManager({
   portfolio,
   transactions,
+  brokers,
+  watchlist,
+  goals,
+  imports,
   today,
 }: {
   portfolio: PortfolioSummary;
   transactions: TxRow[];
+  brokers: BrokerAccount[];
+  watchlist: WatchlistRow[];
+  goals: GoalRow[];
+  imports: ImportRow[];
   today: string;
 }) {
   const { run, pending } = useRun();
   const toast = useToast();
+
+  const [tab, setTab] = useState<TabKey>("holdings");
+  const [search, setSearch] = useState("");
+  const [brokerFilter, setBrokerFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<"value" | "pnl" | "return" | "invested">("value");
+  const [groupBy, setGroupBy] = useState<"none" | "broker" | "sector">("none");
+
   const [holdingModal, setHoldingModal] = useState<{ open: boolean; edit?: HoldingSummary }>({ open: false });
   const [txModal, setTxModal] = useState<{ open: boolean; holdingId?: string; symbol?: string }>({ open: false });
-  const [importModal, setImportModal] = useState(false);
-  const [csvText, setCsvText] = useState("");
+  const [txType, setTxType] = useState<string>("buy");
+  const [detailHolding, setDetailHolding] = useState<HoldingSummary | null>(null);
   const [priceEdit, setPriceEdit] = useState<{ id: string; value: string } | null>(null);
 
-  const downloadTemplate = () => {
-    const sample = "symbol,companyName,quantity,averageBuyPrice,tradeDate\nRELIANCE,Reliance Industries,10,2850.50," + today + "\nTCS,Tata Consultancy Services,5,3920.00," + today + "\n";
-    const blob = new Blob([sample], { type: "text/csv;charset=utf-8;" });
+  const [brokerModal, setBrokerModal] = useState(false);
+  const [watchModal, setWatchModal] = useState(false);
+  const [goalModal, setGoalModal] = useState(false);
+
+  const [importBroker, setImportBroker] = useState<string>("Manual / Other");
+  const [importAccountId, setImportAccountId] = useState<string>("");
+  const [preview, setPreview] = useState<(ImportPreview & { duplicateCount: number; fileName: string }) | null>(null);
+
+  const filteredHoldings = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = portfolio.holdings.filter((h) => {
+      if (brokerFilter !== "all" && (h.brokerAccountId ?? "manual") !== brokerFilter) return false;
+      if (q && !`${h.symbol} ${h.companyName} ${h.sector} ${h.isin ?? ""}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === "pnl") return b.unrealizedPnl - a.unrealizedPnl;
+      if (sortBy === "return") return b.unrealizedPnlPct - a.unrealizedPnlPct;
+      if (sortBy === "invested") return b.investedAmount - a.investedAmount;
+      return b.currentValue - a.currentValue;
+    });
+  }, [portfolio.holdings, search, brokerFilter, sortBy]);
+
+  const groupedHoldings = useMemo(() => {
+    if (groupBy === "none") return [{ label: "", items: filteredHoldings }];
+    const map = new Map<string, HoldingSummary[]>();
+    for (const h of filteredHoldings) {
+      const k = groupBy === "broker" ? h.brokerName : h.sector;
+      const arr = map.get(k) ?? [];
+      arr.push(h);
+      map.set(k, arr);
+    }
+    return Array.from(map.entries()).map(([label, items]) => ({ label, items }));
+  }, [filteredHoldings, groupBy]);
+
+  const bestPerformers = useMemo(
+    () => [...portfolio.holdings].sort((a, b) => b.unrealizedPnlPct - a.unrealizedPnlPct).slice(0, 5),
+    [portfolio.holdings],
+  );
+  const worstPerformers = useMemo(
+    () => [...portfolio.holdings].sort((a, b) => a.unrealizedPnlPct - b.unrealizedPnlPct).slice(0, 5),
+    [portfolio.holdings],
+  );
+
+  const handleFilePreview = async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("broker", importBroker);
+    const res = await previewStatementImport(fd);
+    if (!res.ok) {
+      toast("error", res.error);
+      return;
+    }
+    if (res.data) {
+      setPreview({ ...res.data, fileName: file.name });
+    }
+  };
+
+  const exportExcelWorkbook = () => {
+    const wb = XLSX.utils.book_new();
+    const summarySheet = XLSX.utils.json_to_sheet([
+      {
+        TotalInvested: portfolio.totalInvested,
+        CurrentValue: portfolio.totalCurrentValue,
+        UnrealizedPnL: portfolio.totalUnrealizedPnl,
+        RealizedPnL: portfolio.totalRealizedPnl,
+        Dividends: portfolio.totalDividends,
+        TotalPnL: portfolio.totalPnl,
+        XIRR_Pct: portfolio.xirrPct ?? "N/A",
+        CAGR_Pct: portfolio.cagrPct ?? "N/A",
+        TodayPnL: portfolio.todayPnl,
+      },
+    ]);
+    XLSX.utils.book_append_sheet(wb, summarySheet, "Summary");
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(
+        portfolio.holdings.map((h) => ({
+          Symbol: h.symbol,
+          Company: h.companyName,
+          Exchange: h.exchange,
+          ISIN: h.isin ?? "",
+          Sector: h.sector,
+          Broker: h.brokerName,
+          Quantity: h.quantityHeld,
+          AvgBuyPrice: h.avgBuyPrice,
+          CurrentPrice: h.currentPrice,
+          Invested: h.investedAmount,
+          CurrentValue: h.currentValue,
+          UnrealizedPnL: h.unrealizedPnl,
+          ReturnPct: h.unrealizedPnlPct,
+          RealizedPnL: h.realizedPnl,
+          Dividends: h.dividendsReceived,
+          AllocationPct: h.allocationPct,
+        })),
+      ),
+      "Holdings",
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(
+        transactions.map((t) => ({
+          Date: t.tradeDate,
+          Symbol: t.symbol,
+          Type: t.type,
+          Quantity: t.quantity,
+          Price: t.price,
+          Brokerage: t.brokerage,
+          Taxes: t.taxes,
+          Broker: t.brokerName,
+          Source: t.sourceRef ?? "",
+          Notes: t.notes ?? "",
+        })),
+      ),
+      "Transactions",
+    );
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(portfolio.brokers), "Brokers");
+    XLSX.writeFile(wb, `uprise-portfolio-${today}.xlsx`);
+  };
+
+  const exportCsv = (name: string, rows: Record<string, unknown>[]) => {
+    if (rows.length === 0) return;
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const csv = XLSX.utils.sheet_to_csv(ws);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "uprise-holdings-template.csv";
+    a.download = `${name}-${today}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  const pnlTone = portfolio.totalUnrealizedPnl >= 0 ? "accent" : "danger";
-  const realizedTone = portfolio.totalRealizedPnl >= 0 ? "accent" : "danger";
+  const TABS: { key: TabKey; label: string }[] = [
+    { key: "holdings", label: `Holdings (${portfolio.holdings.length})` },
+    { key: "transactions", label: `Transactions (${transactions.length})` },
+    { key: "analytics", label: "Analytics & Brokers" },
+    { key: "watchlist", label: `Watchlist (${watchlist.length})` },
+    { key: "goals", label: `Goals (${goals.length})` },
+    { key: "import", label: "Import & Reports" },
+  ];
 
   return (
     <div className="space-y-6">
+      {/* Portfolio Overview KPIs */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Total invested" value={`₹${money(portfolio.totalInvested)}`} sub={`${portfolio.holdings.length} holdings`} icon={IndianRupee} />
-        <Stat label="Current value" value={`₹${money(portfolio.totalCurrentValue)}`} sub="Based on latest price" icon={TrendingUp} tone="accent" />
         <Stat
-          label="Unrealized P&L"
-          value={signedMoney(portfolio.totalUnrealizedPnl)}
-          sub={`${portfolio.totalPnlPct >= 0 ? "+" : ""}${portfolio.totalPnlPct.toFixed(2)}%`}
-          icon={portfolio.totalUnrealizedPnl >= 0 ? TrendingUp : TrendingDown}
-          tone={pnlTone}
+          label="Total invested"
+          value={`₹${money(portfolio.totalInvested)}`}
+          sub={`${portfolio.holdings.length} holdings · ${portfolio.profitableCount}W / ${portfolio.lossMakingCount}L`}
+          icon={IndianRupee}
         />
         <Stat
-          label="Realized P&L"
-          value={signedMoney(portfolio.totalRealizedPnl)}
-          sub={`${transactions.length} transactions`}
-          icon={portfolio.totalRealizedPnl >= 0 ? ArrowUpRight : ArrowDownLeft}
-          tone={realizedTone}
+          label="Current value"
+          value={`₹${money(portfolio.totalCurrentValue)}`}
+          sub={`Today: ${signedMoney(portfolio.todayPnl)}`}
+          icon={TrendingUp}
+          tone="accent"
+        />
+        <Stat
+          label="Unrealised P&L"
+          value={signedMoney(portfolio.totalUnrealizedPnl)}
+          sub={`${portfolio.totalPnlPct >= 0 ? "+" : ""}${portfolio.totalPnlPct.toFixed(2)}% · Realised ${signedMoney(portfolio.totalRealizedPnl)}`}
+          icon={portfolio.totalUnrealizedPnl >= 0 ? TrendingUp : TrendingDown}
+          tone={portfolio.totalUnrealizedPnl >= 0 ? "accent" : "danger"}
+        />
+        <Stat
+          label="XIRR / CAGR"
+          value={portfolio.xirrPct !== null ? `${portfolio.xirrPct}%` : "—"}
+          sub={
+            portfolio.cagrPct !== null
+              ? `CAGR ${portfolio.cagrPct}% · Div ₹${money(portfolio.totalDividends)}`
+              : `Dividends ₹${money(portfolio.totalDividends)}`
+          }
+          icon={Activity}
+          tone="accent"
         />
       </div>
 
-      <Card
-        title="Holdings"
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            {portfolio.holdings.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  disabled={pending}
-                  className="btn btn-ghost btn-sm"
-                  onClick={() =>
-                    run(
-                      () => refreshMarketPrices(),
-                      undefined,
-                      (res) => {
-                        if (!res) return;
-                        toast(
-                          res.failed > 0 && res.updated === 0 ? "error" : "success",
-                          res.failed > 0
-                            ? res.updated === 0 && res.message
-                              ? res.message
-                              : `Updated ${res.updated} price(s); ${res.failed} failed.`
-                            : `Updated ${res.updated} market price(s).`,
-                        );
-                      },
-                    )
-                  }
-                >
-                  <RefreshCw size={14} className={pending ? "animate-spin" : ""} /> Refresh prices
-                </button>
-                <button className="btn btn-ghost btn-sm" onClick={() => setTxModal({ open: true, holdingId: portfolio.holdings[0].id, symbol: portfolio.holdings[0].symbol })}>
-                  <Plus size={14} /> Log trade
-                </button>
-              </>
-            )}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImportModal(true)}>
-              <Upload size={14} /> Import CSV
+      {/* Navigation Tabs + Quick Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
+        <div className="flex flex-wrap gap-1">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`rounded-[8px] px-3 py-1.5 text-[12.5px] font-medium transition ${
+                tab === t.key ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"
+              }`}
+            >
+              {t.label}
             </button>
-            <button className="btn btn-primary btn-sm" onClick={() => setHoldingModal({ open: true })}>
-              <Plus size={14} /> Add share
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {portfolio.holdings.length > 0 && (
+            <button
+              type="button"
+              disabled={pending}
+              className="btn btn-ghost btn-sm"
+              onClick={() =>
+                run(
+                  () => refreshMarketPrices(),
+                  undefined,
+                  (res) => {
+                    if (!res) return;
+                    toast(
+                      res.failed > 0 && res.updated === 0 ? "error" : "success",
+                      res.failed > 0
+                        ? res.updated === 0 && res.message
+                          ? res.message
+                          : `Updated ${res.updated} price(s); ${res.failed} failed.`
+                        : `Updated ${res.updated} market price(s).`,
+                    );
+                  },
+                )
+              }
+            >
+              <RefreshCw size={13} className={pending ? "animate-spin" : ""} /> Refresh prices
             </button>
-          </div>
-        }
-      >
-        {portfolio.holdings.length === 0 ? (
-          <EmptyState
-            icon={TrendingUp}
-            title="No share holdings yet"
-            text="Add your first stock or ETF holding with its ticker, company name, quantity, and buy price to track P&L."
-            action={
-              <button className="btn btn-primary" onClick={() => setHoldingModal({ open: true })}>
-                <Plus size={14} /> Add share
-              </button>
-            }
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-line text-[11.5px] uppercase tracking-wide text-muted">
-                  <th className="pb-2.5 font-medium">Share</th>
-                  <th className="pb-2.5 text-right font-medium">Qty</th>
-                  <th className="pb-2.5 text-right font-medium">Avg Buy</th>
-                  <th className="pb-2.5 text-right font-medium">Current Price</th>
-                  <th className="pb-2.5 text-right font-medium">Invested</th>
-                  <th className="pb-2.5 text-right font-medium">Value</th>
-                  <th className="pb-2.5 text-right font-medium">Unrealized P&L</th>
-                  <th className="pb-2.5 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {portfolio.holdings.map((h) => {
-                  const editingPrice = priceEdit?.id === h.id;
-                  const gain = h.unrealizedPnl >= 0;
-                  return (
-                    <tr key={h.id} className="hover:bg-surface2/40">
-                      <td className="py-3 pr-3">
-                        <div className="flex items-center gap-2.5">
-                          <ShareLogo symbol={h.symbol} companyName={h.companyName} />
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <p className="font-medium">{h.companyName}</p>
-                              <span className="rounded bg-surface2 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide text-muted">{h.symbol}</span>
-                            </div>
-                            {h.notes && <p className="line-clamp-1 text-[11.5px] text-muted">{h.notes}</p>}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 text-right tabular-nums">{h.quantityHeld}</td>
-                      <td className="py-3 text-right tabular-nums text-muted">₹{money(h.avgBuyPrice)}</td>
-                      <td className="py-3 text-right tabular-nums">
-                        {editingPrice ? (
-                          <form
-                            className="inline-flex items-center justify-end gap-1"
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              run(
-                                () => updateCurrentPrice({ holdingId: h.id, currentPrice: priceEdit.value }),
-                                "Price updated",
-                                () => setPriceEdit(null),
-                              );
-                            }}
-                          >
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              autoFocus
-                              value={priceEdit.value}
-                              onChange={(e) => setPriceEdit({ id: h.id, value: e.target.value })}
-                              className="input h-7 w-24 px-2 text-right text-[12px]"
-                            />
-                            <button type="submit" disabled={pending} className="btn btn-primary btn-sm h-7 px-2 text-[11px]">
-                              Save
-                            </button>
-                          </form>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setPriceEdit({ id: h.id, value: h.hasMarketPrice ? String(h.currentPrice) : "" })}
-                            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-surface2"
-                            title="Update current price"
-                          >
-                            <span>₹{money(h.currentPrice)}</span>
-                            {!h.hasMarketPrice && <span className="text-[10.5px] text-muted">(cost)</span>}
-                          </button>
-                        )}
-                      </td>
-                      <td className="py-3 text-right tabular-nums">₹{money(h.investedAmount)}</td>
-                      <td className="py-3 text-right font-medium tabular-nums">₹{money(h.currentValue)}</td>
-                      <td className={`py-3 text-right font-medium tabular-nums ${gain ? "text-accent" : "text-danger"}`}>
-                        <div>{signedMoney(h.unrealizedPnl)}</div>
-                        <div className="text-[11px]">
-                          {h.unrealizedPnlPct >= 0 ? "+" : ""}
-                          {h.unrealizedPnlPct.toFixed(2)}%
-                        </div>
-                      </td>
-                      <td className="py-3 pl-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => setTxModal({ open: true, holdingId: h.id, symbol: h.symbol })}
-                          >
-                            Buy/Sell
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-icon"
-                            aria-label={`Edit ${h.symbol}`}
-                            title="Edit holding"
-                            onClick={() => setHoldingModal({ open: true, edit: h })}
-                          >
-                            <Edit3 size={13} />
-                          </button>
-                          <DeleteButton
-                            action={() => deleteHolding(h.id)}
-                            confirmText={`Delete ${h.symbol} and all its transactions?`}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+          )}
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setHoldingModal({ open: true })}>
+            <Plus size={14} /> Add share
+          </button>
+        </div>
+      </div>
 
-      <Card title="Transaction history">
-        {transactions.length === 0 ? (
-          <p className="text-[13px] text-muted">Buy and sell trades you record will appear here.</p>
-        ) : (
-          <div className="divide-y divide-line">
-            {transactions.map((t) => {
-              const isBuy = t.type === "buy";
-              const total = t.quantity * t.price;
-              return (
-                <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+      {/* TAB 1: HOLDINGS */}
+      {tab === "holdings" && (
+        <Card title="Stock holdings">
+          <div className="mb-4 flex flex-wrap items-center gap-2.5">
+            <div className="relative min-w-[180px] flex-1">
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search symbol, company, sector, ISIN..."
+                className="input h-9 pl-8 text-[12.5px]"
+              />
+            </div>
+            <select value={brokerFilter} onChange={(e) => setBrokerFilter(e.target.value)} className="input h-9 w-40 py-1 text-[12.5px]">
+              <option value="all">All brokers</option>
+              <option value="manual">Manual</option>
+              {brokers.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.broker} ({b.accountLabel})
+                </option>
+              ))}
+            </select>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="input h-9 w-36 py-1 text-[12.5px]">
+              <option value="value">Sort: Value</option>
+              <option value="pnl">Sort: P&amp;L</option>
+              <option value="return">Sort: Return %</option>
+              <option value="invested">Sort: Invested</option>
+            </select>
+            <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as typeof groupBy)} className="input h-9 w-36 py-1 text-[12.5px]">
+              <option value="none">Group: None</option>
+              <option value="broker">Group: Broker</option>
+              <option value="sector">Group: Sector</option>
+            </select>
+          </div>
+
+          {filteredHoldings.length === 0 ? (
+            <EmptyState
+              icon={TrendingUp}
+              title="No holdings yet"
+              text="Add a stock manually or import a broker statement in Import & Reports."
+              action={
+                <div className="flex gap-2">
+                  <button type="button" className="btn btn-ghost" onClick={() => setTab("import")}>
+                    <Upload size={14} /> Import statement
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={() => setHoldingModal({ open: true })}>
+                    <Plus size={14} /> Add share
+                  </button>
+                </div>
+              }
+            />
+          ) : (
+            <div className="space-y-6">
+              {groupedHoldings.map((grp) => (
+                <div key={grp.label || "all"}>
+                  {grp.label && <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted">{grp.label}</p>}
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[880px] text-left text-[13px]">
+                      <thead>
+                        <tr className="border-b border-line text-[11px] uppercase tracking-wide text-muted">
+                          <th className="pb-2.5 font-medium">Share</th>
+                          <th className="pb-2.5 text-right font-medium">Qty</th>
+                          <th className="pb-2.5 text-right font-medium">Avg Cost</th>
+                          <th className="pb-2.5 text-right font-medium">CMP</th>
+                          <th className="pb-2.5 text-right font-medium">Invested</th>
+                          <th className="pb-2.5 text-right font-medium">Value</th>
+                          <th className="pb-2.5 text-right font-medium">P&amp;L</th>
+                          <th className="pb-2.5 text-right font-medium">Alloc</th>
+                          <th className="pb-2.5 text-right font-medium">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {grp.items.map((h) => {
+                          const editingPrice = priceEdit?.id === h.id;
+                          const gain = h.unrealizedPnl >= 0;
+                          return (
+                            <tr key={h.id} className="hover:bg-surface2/40">
+                              <td className="py-3 pr-3">
+                                <div className="flex items-center gap-2.5">
+                                  <ShareLogo symbol={h.symbol} companyName={h.companyName} />
+                                  <div>
+                                    <button
+                                      type="button"
+                                      onClick={() => setDetailHolding(h)}
+                                      className="flex items-center gap-1.5 text-left font-medium hover:text-accent"
+                                    >
+                                      <span>{h.companyName}</span>
+                                      <span className="rounded bg-surface2 px-1.5 py-0.5 text-[10.5px] font-semibold text-muted">{h.symbol}</span>
+                                    </button>
+                                    <p className="text-[11px] text-muted">
+                                      {h.exchange} · {h.sector} · {h.brokerName}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-3 text-right tabular-nums">{h.quantityHeld}</td>
+                              <td className="py-3 text-right tabular-nums text-muted">₹{money(h.avgBuyPrice)}</td>
+                              <td className="py-3 text-right tabular-nums">
+                                {editingPrice ? (
+                                  <form
+                                    className="inline-flex items-center justify-end gap-1"
+                                    onSubmit={(e) => {
+                                      e.preventDefault();
+                                      run(
+                                        () => updateCurrentPrice({ holdingId: h.id, currentPrice: priceEdit.value }),
+                                        "Price updated",
+                                        () => setPriceEdit(null),
+                                      );
+                                    }}
+                                  >
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      min="0"
+                                      autoFocus
+                                      value={priceEdit.value}
+                                      onChange={(e) => setPriceEdit({ id: h.id, value: e.target.value })}
+                                      className="input h-7 w-24 px-2 text-right text-[12px]"
+                                    />
+                                    <button type="submit" disabled={pending} className="btn btn-primary btn-sm h-7 px-2 text-[11px]">
+                                      Save
+                                    </button>
+                                  </form>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPriceEdit({ id: h.id, value: h.hasMarketPrice ? String(h.currentPrice) : "" })}
+                                    className="inline-flex flex-col items-end rounded px-1.5 py-0.5 hover:bg-surface2"
+                                    title={h.marketPriceUpdatedAt ? `Updated ${new Date(h.marketPriceUpdatedAt).toLocaleString()}` : "Click to set price"}
+                                  >
+                                    <span>₹{money(h.currentPrice)}</span>
+                                    <span className="text-[10px] text-muted">
+                                      {h.hasMarketPrice
+                                        ? h.marketPriceUpdatedAt
+                                          ? fmtDate(h.marketPriceUpdatedAt.slice(0, 10))
+                                          : "manual"
+                                        : "cost"}
+                                    </span>
+                                  </button>
+                                )}
+                              </td>
+                              <td className="py-3 text-right tabular-nums">₹{money(h.investedAmount)}</td>
+                              <td className="py-3 text-right font-medium tabular-nums">₹{money(h.currentValue)}</td>
+                              <td className={`py-3 text-right font-medium tabular-nums ${gain ? "text-accent" : "text-danger"}`}>
+                                <div>{signedMoney(h.unrealizedPnl)}</div>
+                                <div className="text-[11px]">
+                                  {h.unrealizedPnlPct >= 0 ? "+" : ""}
+                                  {h.unrealizedPnlPct.toFixed(2)}%
+                                </div>
+                              </td>
+                              <td className="py-3 text-right tabular-nums text-muted">{h.allocationPct}%</td>
+                              <td className="py-3 pl-3 text-right">
+                                <div className="inline-flex items-center justify-end gap-1">
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() => {
+                                      setTxType("buy");
+                                      setTxModal({ open: true, holdingId: h.id, symbol: h.symbol });
+                                    }}
+                                  >
+                                    Trade
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-icon"
+                                    title="Edit holding"
+                                    onClick={() => setHoldingModal({ open: true, edit: h })}
+                                  >
+                                    <Edit3 size={13} />
+                                  </button>
+                                  <DeleteButton action={() => deleteHolding(h.id)} confirmText={`Delete ${h.symbol} and all its transactions?`} />
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* TAB 2: TRANSACTIONS & CORPORATE ACTIONS */}
+      {tab === "transactions" && (
+        <Card
+          title="Transaction & corporate action ledger"
+          action={
+            portfolio.holdings.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setTxType("buy");
+                  setTxModal({ open: true, holdingId: portfolio.holdings[0].id, symbol: portfolio.holdings[0].symbol });
+                }}
+              >
+                <Plus size={14} /> Log transaction
+              </button>
+            )
+          }
+        >
+          {transactions.length === 0 ? (
+            <p className="text-[13px] text-muted">Buy, sell, dividend, bonus, split, and corporate action records appear here.</p>
+          ) : (
+            <div className="divide-y divide-line">
+              {transactions.map((t) => {
+                const net = t.quantity * t.price + (t.type === "buy" ? t.brokerage + t.taxes : -(t.brokerage + t.taxes));
+                return (
+                  <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-center gap-3">
+                      <ShareLogo symbol={t.symbol} companyName={t.companyName} />
+                      <span className={`chip uppercase ${t.type === "buy" || t.type === "dividend" ? "text-accent" : t.type === "sell" ? "text-warn" : "text-info"}`}>
+                        {t.type}
+                      </span>
+                      <div>
+                        <p className="text-[13px] font-medium">
+                          {t.symbol} · {t.quantity} {t.type === "split" ? `(${t.splitRatio ?? 1}x split)` : `units @ ₹${money(t.price)}`}
+                        </p>
+                        <p className="text-[12px] text-muted">
+                          {fmtDate(t.tradeDate)} · {t.brokerName}
+                          {t.brokerage + t.taxes > 0 ? ` · Charges ₹${money(t.brokerage + t.taxes)}` : ""}
+                          {t.notes ? ` · ${t.notes}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-[13px] font-medium tabular-nums">₹{money(net)}</span>
+                      <DeleteButton action={() => deleteTransaction(t.id)} confirmText="Delete this transaction and recalculate FIFO?" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* TAB 3: ANALYTICS & BROKERS */}
+      {tab === "analytics" && (
+        <div className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card
+              title="Broker accounts"
+              action={
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setBrokerModal(true)}>
+                  <Plus size={13} /> Add broker
+                </button>
+              }
+            >
+              {brokers.length === 0 ? (
+                <p className="text-[13px] text-muted">Add broker accounts (Zerodha, Groww, Upstox, Angel One, etc.) to track broker-wise portfolios.</p>
+              ) : (
+                <div className="space-y-2">
+                  {brokers.map((b) => (
+                    <div key={b.id} className="flex items-center justify-between rounded-lg border border-line/70 px-3 py-2 text-[13px]">
+                      <div className="flex items-center gap-2">
+                        <Building2 size={14} className="text-accent" />
+                        <span className="font-medium">{b.broker}</span>
+                        <span className="text-muted">({b.accountLabel})</span>
+                        {b.clientId && <span className="text-[11.5px] text-muted">· {b.clientId}</span>}
+                      </div>
+                      <DeleteButton action={() => deleteBrokerAccount(b.id)} confirmText={`Remove ${b.broker} (${b.accountLabel})?`} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card title="Risk & concentration">
+              <div className="space-y-3 text-[13px]">
+                <div className="flex justify-between">
+                  <span className="text-muted">Concentration risk</span>
+                  <span className={`font-semibold ${portfolio.concentrationRisk === "High" ? "text-danger" : portfolio.concentrationRisk === "Moderate" ? "text-warn" : "text-accent"}`}>
+                    {portfolio.concentrationRisk} (Top holding {portfolio.topHoldingPct}%)
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Profitable vs loss-making</span>
+                  <span className="font-medium tabular-nums">
+                    {portfolio.profitableCount} profitable · {portfolio.lossMakingCount} loss-making
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Realised vs unrealised</span>
+                  <span className="font-medium tabular-nums">
+                    {signedMoney(portfolio.totalRealizedPnl)} / {signedMoney(portfolio.totalUnrealizedPnl)}
+                  </span>
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card title="Sector allocation">
+              {portfolio.sectorAllocation.length === 0 ? (
+                <p className="text-[13px] text-muted">No holdings to analyze.</p>
+              ) : (
+                <div className="space-y-3">
+                  {portfolio.sectorAllocation.map((s) => (
+                    <div key={s.name}>
+                      <div className="flex justify-between text-[12.5px]">
+                        <span className="font-medium">{s.name}</span>
+                        <span className="tabular-nums text-muted">
+                          ₹{money(s.value)} ({s.pct}%)
+                        </span>
+                      </div>
+                      <Progress value={s.pct} className="mt-1.5" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card title="Broker-wise allocation">
+              {portfolio.brokers.length === 0 ? (
+                <p className="text-[13px] text-muted">No broker data yet.</p>
+              ) : (
+                <Bars
+                  data={portfolio.brokers.map((b) => ({
+                    label: b.brokerName,
+                    invested: Math.round(b.investedAmount),
+                    value: Math.round(b.currentValue),
+                  }))}
+                  series={[
+                    { key: "invested", name: "Invested", color: "var(--info)" },
+                    { key: "value", name: "Current Value" },
+                  ]}
+                  height={200}
+                />
+              )}
+            </Card>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            <Card title="Best performing stocks">
+              {bestPerformers.length === 0 ? (
+                <p className="text-[13px] text-muted">No holdings yet.</p>
+              ) : (
+                <ul className="space-y-2 text-[13px]">
+                  {bestPerformers.map((h) => (
+                    <li key={h.id} className="flex justify-between">
+                      <span className="font-medium">{h.symbol}</span>
+                      <span className="tabular-nums text-accent">
+                        {signedMoney(h.unrealizedPnl)} ({h.unrealizedPnlPct >= 0 ? "+" : ""}
+                        {h.unrealizedPnlPct.toFixed(2)}%)
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+            <Card title="Worst performing stocks">
+              {worstPerformers.length === 0 ? (
+                <p className="text-[13px] text-muted">No holdings yet.</p>
+              ) : (
+                <ul className="space-y-2 text-[13px]">
+                  {worstPerformers.map((h) => (
+                    <li key={h.id} className="flex justify-between">
+                      <span className="font-medium">{h.symbol}</span>
+                      <span className={`tabular-nums ${h.unrealizedPnl >= 0 ? "text-accent" : "text-danger"}`}>
+                        {signedMoney(h.unrealizedPnl)} ({h.unrealizedPnlPct >= 0 ? "+" : ""}
+                        {h.unrealizedPnlPct.toFixed(2)}%)
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: WATCHLIST */}
+      {tab === "watchlist" && (
+        <Card
+          title="Stock watchlist"
+          action={
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setWatchModal(true)}>
+              <Plus size={14} /> Add to watchlist
+            </button>
+          }
+        >
+          {watchlist.length === 0 ? (
+            <EmptyState
+              icon={Eye}
+              title="Watchlist is empty"
+              text="Track NSE/BSE stocks with target and alert prices before buying."
+              action={
+                <button type="button" className="btn btn-primary" onClick={() => setWatchModal(true)}>
+                  <Plus size={14} /> Add stock
+                </button>
+              }
+            />
+          ) : (
+            <div className="divide-y divide-line">
+              {watchlist.map((w) => (
+                <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div className="flex items-center gap-3">
-                    <ShareLogo symbol={t.symbol} companyName={t.companyName} />
-                    <span className={`chip ${isBuy ? "text-accent" : "text-warn"}`}>{isBuy ? "BUY" : "SELL"}</span>
+                    <ShareLogo symbol={w.symbol} companyName={w.companyName} />
                     <div>
-                      <p className="text-[13px] font-medium">
-                        {t.symbol} · {t.quantity} shares @ ₹{money(t.price)}
+                      <p className="text-[13.5px] font-medium">
+                        {w.symbol} · {w.companyName}
                       </p>
                       <p className="text-[12px] text-muted">
-                        {t.companyName} · {fmtDate(t.tradeDate)}
-                        {t.notes ? ` · ${t.notes}` : ""}
+                        {w.exchange} · {w.sector}
+                        {w.targetPrice ? ` · Target ₹${money(w.targetPrice)}` : ""}
+                        {w.alertPrice ? ` · Alert ₹${money(w.alertPrice)}` : ""}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-[13px] font-medium tabular-nums">₹{money(total)}</span>
-                    <DeleteButton action={() => deleteTransaction(t.id)} confirmText="Delete this transaction?" />
+                  <div className="flex items-center gap-2">
+                    {w.currentPrice !== null && <span className="text-[13px] font-semibold tabular-nums">₹{money(w.currentPrice)}</span>}
+                    <DeleteButton action={() => deleteWatchlistItem(w.id)} confirmText={`Remove ${w.symbol} from watchlist?`} />
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
-      <Modal
-        open={holdingModal.open}
-        onClose={() => setHoldingModal({ open: false })}
-        title={holdingModal.edit ? `Edit ${holdingModal.edit.symbol}` : "Add share investment"}
-      >
+      {/* TAB 5: GOALS */}
+      {tab === "goals" && (
+        <Card
+          title="Investment goals"
+          action={
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setGoalModal(true)}>
+              <Plus size={14} /> Add goal
+            </button>
+          }
+        >
+          {goals.length === 0 ? (
+            <EmptyState
+              icon={Target}
+              title="No investment goals yet"
+              text="Set targets like building a ₹10L portfolio or achieving ₹1L investment profit."
+              action={
+                <button type="button" className="btn btn-primary" onClick={() => setGoalModal(true)}>
+                  <Plus size={14} /> Create goal
+                </button>
+              }
+            />
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {goals.map((g) => {
+                const current =
+                  g.goalType === "profit_target"
+                    ? Math.max(0, portfolio.totalPnl)
+                    : g.goalType === "invested_amount"
+                      ? portfolio.totalInvested
+                      : portfolio.totalCurrentValue;
+                const pct = Math.min(100, Math.round((current / g.targetAmount) * 100));
+                const remaining = Math.max(0, g.targetAmount - current);
+                let reqMonthly: number | null = null;
+                if (g.targetDate && remaining > 0) {
+                  const months = Math.max(
+                    1,
+                    Math.round((Date.parse(`${g.targetDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / (30.4 * 86400000)),
+                  );
+                  reqMonthly = Math.round(remaining / months);
+                }
+                return (
+                  <div key={g.id} className="rounded-xl border border-line p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold">{g.title}</p>
+                        <p className="text-[12px] text-muted">
+                          ₹{money(current)} / ₹{money(g.targetAmount)} ({pct}%)
+                        </p>
+                      </div>
+                      <DeleteButton action={() => deleteInvestmentGoal(g.id)} confirmText="Delete this investment goal?" />
+                    </div>
+                    <Progress value={pct} className="mt-3" />
+                    <p className="mt-2 text-[12px] text-muted">
+                      Remaining: ₹{money(remaining)}
+                      {reqMonthly !== null ? ` · Est. ₹${money(reqMonthly)}/mo needed (projected)` : ""}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* TAB 6: IMPORT & REPORTS */}
+      {tab === "import" && (
+        <div className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card title="Multi-broker statement import (XLSX, XLS, XLSM, CSV, TXT, JSON)">
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Broker (auto-detected if Other)">
+                    <select value={importBroker} onChange={(e) => setImportBroker(e.target.value)} className="input">
+                      {SUPPORTED_BROKERS.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Target Broker Account">
+                    <select value={importAccountId} onChange={(e) => setImportAccountId(e.target.value)} className="input">
+                      <option value="">Manual / Default</option>
+                      {brokers.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.broker} ({b.accountLabel})
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+
+                <Field label="Upload statement file">
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.xls,.xlsm,.txt,.json"
+                    className="input py-1.5"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleFilePreview(f);
+                    }}
+                  />
+                </Field>
+
+                {preview && (
+                  <div className="space-y-3 rounded-xl border border-line bg-bg/50 p-3.5 text-[12.5px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">
+                        Preview: {preview.detectedBroker} · {preview.statementType.toUpperCase()} ({preview.fileType})
+                      </span>
+                      <span className="text-muted">
+                        {preview.rows.length} valid · {preview.duplicateCount} duplicate(s) · {preview.errors.length} error(s)
+                      </span>
+                    </div>
+                    {preview.errors.length > 0 && (
+                      <div className="rounded-lg border border-warn/40 bg-warn/5 p-2 text-[11.5px] text-warn">
+                        <AlertTriangle size={12} className="mr-1 inline" />
+                        {preview.errors.slice(0, 3).map((e) => `Row ${e.row}: ${e.message}`).join(" | ")}
+                      </div>
+                    )}
+                    <div className="flex justify-end gap-2">
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreview(null)}>
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pending || preview.rows.length === 0}
+                        className="btn btn-primary btn-sm"
+                        onClick={() =>
+                          run(
+                            () =>
+                              confirmStatementImport({
+                                fileName: preview.fileName,
+                                fileType: preview.fileType,
+                                detectedBroker: preview.detectedBroker,
+                                statementType: preview.statementType,
+                                brokerAccountId: importAccountId || null,
+                                rows: preview.rows,
+                                errors: preview.errors,
+                              }),
+                            undefined,
+                            (res) => {
+                              if (res) {
+                                toast("success", `Imported ${res.importedCount} row(s), skipped ${res.skippedCount} duplicate(s).`);
+                              }
+                              setPreview(null);
+                            },
+                          )
+                        }
+                      >
+                        Confirm atomic import
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Card>
+
+            <Card title="Reports & exports">
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <button type="button" className="btn btn-ghost justify-start" onClick={exportExcelWorkbook}>
+                  <FileSpreadsheet size={15} className="text-accent" /> Full Portfolio (.xlsx)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost justify-start"
+                  onClick={() =>
+                    exportCsv(
+                      "uprise-holdings",
+                      portfolio.holdings.map((h) => ({
+                        Symbol: h.symbol,
+                        Company: h.companyName,
+                        Qty: h.quantityHeld,
+                        AvgCost: h.avgBuyPrice,
+                        CMP: h.currentPrice,
+                        Invested: h.investedAmount,
+                        Value: h.currentValue,
+                        UnrealizedPnL: h.unrealizedPnl,
+                        RealizedPnL: h.realizedPnl,
+                      })),
+                    )
+                  }
+                >
+                  <Download size={15} /> Holdings Report (.csv)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost justify-start"
+                  onClick={() =>
+                    exportCsv(
+                      "uprise-transactions",
+                      transactions.map((t) => ({
+                        Date: t.tradeDate,
+                        Symbol: t.symbol,
+                        Type: t.type,
+                        Qty: t.quantity,
+                        Price: t.price,
+                        Charges: t.brokerage + t.taxes,
+                        Broker: t.brokerName,
+                      })),
+                    )
+                  }
+                >
+                  <Download size={15} /> Transactions (.csv)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost justify-start"
+                  onClick={() => exportCsv("uprise-brokers", portfolio.brokers)}
+                >
+                  <Download size={15} /> Broker-wise Report (.csv)
+                </button>
+              </div>
+            </Card>
+          </div>
+
+          <Card title="Import history">
+            {imports.length === 0 ? (
+              <p className="text-[13px] text-muted">No statement imports recorded yet.</p>
+            ) : (
+              <div className="divide-y divide-line text-[12.5px]">
+                {imports.map((imp) => (
+                  <div key={imp.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                    <div>
+                      <span className="font-medium">{imp.fileName}</span>{" "}
+                      <span className="text-muted">
+                        · {imp.broker} ({imp.statementType})
+                      </span>
+                    </div>
+                    <div className="text-muted tabular-nums">
+                      {imp.importedCount} imported · {imp.skippedCount} skipped · {imp.failedCount} failed ·{" "}
+                      {fmtDate(imp.createdAt.slice(0, 10))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* MODALS */}
+      <Modal open={holdingModal.open} onClose={() => setHoldingModal({ open: false })} title={holdingModal.edit ? `Edit ${holdingModal.edit.symbol}` : "Add share holding"}>
         <form
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             const d = formToObject(e.currentTarget);
-            run(
-              () => saveHolding({ ...d, id: holdingModal.edit?.id ?? "" }),
-              holdingModal.edit ? "Holding updated" : "Share added",
-              () => setHoldingModal({ open: false }),
-            );
+            run(() => saveHolding({ ...d, id: holdingModal.edit?.id ?? "" }), holdingModal.edit ? "Holding updated" : "Share added", () => setHoldingModal({ open: false }));
           }}
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Ticker / Symbol">
-              <input
-                name="symbol"
-                required
-                maxLength={20}
-                defaultValue={holdingModal.edit?.symbol ?? ""}
-                placeholder="AAPL"
-                className="input uppercase"
-              />
+              <input name="symbol" required maxLength={30} defaultValue={holdingModal.edit?.symbol ?? ""} placeholder="RELIANCE" className="input uppercase" />
             </Field>
-            <Field label="Current Price (₹)" hint="Optional, for P&L">
-              <input
-                name="currentPrice"
-                type="number"
-                step="0.01"
-                min="0"
-                defaultValue={holdingModal.edit?.hasMarketPrice ? holdingModal.edit.currentPrice : ""}
-                placeholder="195.50"
-                className="input"
-              />
+            <Field label="Exchange">
+              <select name="exchange" defaultValue={holdingModal.edit?.exchange ?? "NSE"} className="input">
+                <option value="NSE">NSE</option>
+                <option value="BSE">BSE</option>
+              </select>
             </Field>
           </div>
           <Field label="Company Name">
-            <input
-              name="companyName"
-              required
-              maxLength={120}
-              defaultValue={holdingModal.edit?.companyName ?? ""}
-              placeholder="Apple Inc."
-              className="input"
-            />
+            <input name="companyName" required maxLength={120} defaultValue={holdingModal.edit?.companyName ?? ""} placeholder="Reliance Industries Ltd." className="input" />
           </Field>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Sector">
+              <input name="sector" defaultValue={holdingModal.edit?.sector ?? "Equity"} className="input" />
+            </Field>
+            <Field label="ISIN">
+              <input name="isin" defaultValue={holdingModal.edit?.isin ?? ""} placeholder="INE002A01018" className="input uppercase" />
+            </Field>
+            <Field label="Broker Account">
+              <select name="brokerAccountId" defaultValue={holdingModal.edit?.brokerAccountId ?? ""} className="input">
+                <option value="">Manual</option>
+                {brokers.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.broker} ({b.accountLabel})
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
           {!holdingModal.edit && (
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Quantity">
                 <input name="quantity" type="number" step="any" min="0.0001" required placeholder="10" className="input" />
               </Field>
               <Field label="Buy Price (₹)">
-                <input name="buyPrice" type="number" step="0.01" min="0" required placeholder="180.00" className="input" />
+                <input name="buyPrice" type="number" step="0.01" min="0" required placeholder="2850.00" className="input" />
               </Field>
               <Field label="Trade Date">
                 <input name="tradeDate" type="date" defaultValue={today} required className="input" />
               </Field>
             </div>
           )}
-          <Field label="Notes">
-            <input name="notes" maxLength={500} defaultValue={holdingModal.edit?.notes ?? ""} placeholder="Long-term core position" className="input" />
+          <Field label="Current Market Price (₹)">
+            <input name="currentPrice" type="number" step="0.01" min="0" defaultValue={holdingModal.edit?.hasMarketPrice ? holdingModal.edit.currentPrice : ""} className="input" />
           </Field>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" className="btn btn-ghost" onClick={() => setHoldingModal({ open: false })}>
@@ -385,21 +1120,13 @@ export function InvestmentsManager({
         </form>
       </Modal>
 
-      <Modal
-        open={txModal.open}
-        onClose={() => setTxModal({ open: false })}
-        title={txModal.symbol ? `Log trade · ${txModal.symbol}` : "Log buy / sell trade"}
-      >
+      <Modal open={txModal.open} onClose={() => setTxModal({ open: false })} title={txModal.symbol ? `Log transaction · ${txModal.symbol}` : "Log transaction"}>
         <form
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             const d = formToObject(e.currentTarget);
-            run(
-              () => addTransaction(d),
-              "Trade recorded",
-              () => setTxModal({ open: false }),
-            );
+            run(() => addTransaction(d), "Transaction recorded", () => setTxModal({ open: false }));
           }}
         >
           <Field label="Holding">
@@ -412,85 +1139,217 @@ export function InvestmentsManager({
             </select>
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Type">
-              <select name="type" defaultValue="buy" className="input">
+            <Field label="Transaction Type">
+              <select name="type" value={txType} onChange={(e) => setTxType(e.target.value)} className="input">
                 <option value="buy">Buy</option>
                 <option value="sell">Sell</option>
+                <option value="dividend">Dividend</option>
+                <option value="bonus">Bonus</option>
+                <option value="split">Stock Split</option>
+                <option value="rights">Rights Issue</option>
+                <option value="merger">Merger</option>
+                <option value="demerger">Demerger</option>
+                <option value="other">Other</option>
               </select>
             </Field>
-            <Field label="Trade Date">
+            <Field label="Trade / Ex Date">
               <input name="tradeDate" type="date" defaultValue={today} required className="input" />
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Quantity">
-              <input name="quantity" type="number" step="any" min="0.0001" required placeholder="5" className="input" />
+            <Field label={txType === "dividend" ? "Eligible Qty" : "Quantity"}>
+              <input name="quantity" type="number" step="any" min="0.0001" required placeholder="10" className="input" />
             </Field>
-            <Field label="Price per share (₹)">
-              <input name="price" type="number" step="0.01" min="0" required placeholder="190.00" className="input" />
+            <Field label={txType === "dividend" ? "Dividend / share (₹)" : "Price (₹)"}>
+              <input name="price" type="number" step="0.01" min="0" required defaultValue={txType === "bonus" || txType === "split" ? "0" : ""} className="input" />
+            </Field>
+          </div>
+          {txType === "split" && (
+            <Field label="Split Ratio (e.g. 2 for 2:1)">
+              <input name="splitRatio" type="number" step="any" min="0.01" required placeholder="2" className="input" />
+            </Field>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Brokerage (₹)">
+              <input name="brokerage" type="number" step="0.01" min="0" defaultValue="0" className="input" />
+            </Field>
+            <Field label="Taxes & Charges (₹)">
+              <input name="taxes" type="number" step="0.01" min="0" defaultValue="0" className="input" />
             </Field>
           </div>
           <Field label="Notes">
-            <input name="notes" maxLength={500} placeholder="Optional trade note" className="input" />
+            <input name="notes" maxLength={500} className="input" />
           </Field>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" className="btn btn-ghost" onClick={() => setTxModal({ open: false })}>
               Cancel
             </button>
-            <Submit pending={pending}>Record trade</Submit>
+            <Submit pending={pending}>Record</Submit>
           </div>
         </form>
       </Modal>
 
-      <Modal open={importModal} onClose={() => setImportModal(false)} title="Import holdings from CSV">
+      <Modal open={Boolean(detailHolding)} onClose={() => setDetailHolding(null)} title={detailHolding ? `${detailHolding.symbol} · ${detailHolding.companyName}` : ""} wide>
+        {detailHolding && (
+          <div className="space-y-4 text-[13px]">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div>
+                <p className="text-[11px] text-muted">Quantity</p>
+                <p className="font-semibold tabular-nums">{detailHolding.quantityHeld}</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-muted">Avg Cost (FIFO)</p>
+                <p className="font-semibold tabular-nums">₹{money(detailHolding.avgBuyPrice)}</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-muted">Unrealised P&amp;L</p>
+                <p className={`font-semibold tabular-nums ${detailHolding.unrealizedPnl >= 0 ? "text-accent" : "text-danger"}`}>
+                  {signedMoney(detailHolding.unrealizedPnl)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-muted">Realised + Div</p>
+                <p className="font-semibold tabular-nums">{signedMoney(detailHolding.realizedPnl + detailHolding.dividendsReceived)}</p>
+              </div>
+            </div>
+            {detailHolding.brokerReportedPnl !== null && (
+              <p className="rounded-lg bg-surface2/60 px-3 py-2 text-[12px] text-muted">
+                Broker-reported P&amp;L: <span className="font-medium text-fg">{signedMoney(detailHolding.brokerReportedPnl)}</span> (kept separate from FIFO calculated P&amp;L).
+              </p>
+            )}
+            <div className="border-t border-line pt-3">
+              <p className="mb-2 text-[11.5px] font-semibold uppercase tracking-wide text-muted">Transaction history</p>
+              <div className="max-h-60 space-y-2 overflow-y-auto">
+                {transactions
+                  .filter((t) => t.holdingId === detailHolding.id)
+                  .map((t) => (
+                    <div key={t.id} className="flex justify-between border-b border-line/60 pb-1.5 text-[12px]">
+                      <span>
+                        <strong className="uppercase">{t.type}</strong> {t.quantity} @ ₹{money(t.price)} ({fmtDate(t.tradeDate)})
+                      </span>
+                      <span className="text-muted">{t.brokerName}</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={brokerModal} onClose={() => setBrokerModal(false)} title="Add broker account">
         <form
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            run(
-              () => importHoldingsCsv(csvText),
-              undefined,
-              (res) => {
-                if (res) {
-                  toast("success", `Imported ${res.imported} holding(s)${res.skipped ? `, skipped ${res.skipped} duplicate(s)` : ""}.`);
-                }
-                setCsvText("");
-                setImportModal(false);
-              },
-            );
+            const d = formToObject(e.currentTarget);
+            run(() => saveBrokerAccount(d), "Broker account added", () => setBrokerModal(false));
           }}
         >
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-bg px-3 py-2.5 text-[12px]">
-            <span className="text-muted">Supports Zerodha, Groww, Angel One, Upstox, INDmoney, Dhan, or UPRISE CSV</span>
-            <button type="button" className="btn btn-ghost btn-sm shrink-0" onClick={downloadTemplate}>
-              <Download size={13} /> Template
-            </button>
-          </div>
-          <Field label="CSV file">
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              className="input py-1.5"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (file) setCsvText(await file.text());
-              }}
-            />
+          <Field label="Broker">
+            <select name="broker" className="input">
+              {SUPPORTED_BROKERS.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
           </Field>
-          <Field label="Or paste CSV">
-            <textarea
-              rows={5}
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              placeholder={"symbol,companyName,quantity,averageBuyPrice,tradeDate\nRELIANCE,Reliance Industries,10,2850.50," + today}
-              className="input font-mono text-[12px]"
-            />
+          <Field label="Account Label">
+            <input name="accountLabel" required maxLength={80} placeholder="Primary, Family, Long-term..." className="input" />
+          </Field>
+          <Field label="Client ID (optional)">
+            <input name="clientId" maxLength={60} className="input" />
           </Field>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" className="btn btn-ghost" onClick={() => setImportModal(false)}>
+            <button type="button" className="btn btn-ghost" onClick={() => setBrokerModal(false)}>
               Cancel
             </button>
-            <Submit pending={pending}>Import holdings</Submit>
+            <Submit pending={pending}>Save account</Submit>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={watchModal} onClose={() => setWatchModal(false)} title="Add to watchlist">
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const d = formToObject(e.currentTarget);
+            run(() => saveWatchlistItem(d), "Added to watchlist", () => setWatchModal(false));
+          }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Symbol">
+              <input name="symbol" required maxLength={30} placeholder="TCS" className="input uppercase" />
+            </Field>
+            <Field label="Exchange">
+              <select name="exchange" className="input">
+                <option value="NSE">NSE</option>
+                <option value="BSE">BSE</option>
+              </select>
+            </Field>
+          </div>
+          <Field label="Company Name">
+            <input name="companyName" required maxLength={120} placeholder="Tata Consultancy Services" className="input" />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Current Price (₹)">
+              <input name="currentPrice" type="number" step="0.01" min="0" className="input" />
+            </Field>
+            <Field label="Target Price (₹)">
+              <input name="targetPrice" type="number" step="0.01" min="0" className="input" />
+            </Field>
+            <Field label="Alert Price (₹)">
+              <input name="alertPrice" type="number" step="0.01" min="0" className="input" />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" className="btn btn-ghost" onClick={() => setWatchModal(false)}>
+              Cancel
+            </button>
+            <Submit pending={pending}>Save</Submit>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={goalModal} onClose={() => setGoalModal(false)} title="Create investment goal">
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const d = formToObject(e.currentTarget);
+            run(() => saveInvestmentGoal(d), "Investment goal created", () => setGoalModal(false));
+          }}
+        >
+          <Field label="Goal Title">
+            <input name="title" required maxLength={120} placeholder="Build ₹10 Lakh Portfolio" className="input" />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Goal Type">
+              <select name="goalType" className="input">
+                <option value="portfolio_value">Portfolio Value</option>
+                <option value="profit_target">Profit Target</option>
+                <option value="invested_amount">Invested Amount</option>
+                <option value="monthly_sip">Monthly SIP</option>
+              </select>
+            </Field>
+            <Field label="Target Amount (₹)">
+              <input name="targetAmount" type="number" step="100" min="1" required placeholder="1000000" className="input" />
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Monthly Contribution (₹)">
+              <input name="monthlyContribution" type="number" step="100" min="0" defaultValue="0" className="input" />
+            </Field>
+            <Field label="Target Date">
+              <input name="targetDate" type="date" className="input" />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" className="btn btn-ghost" onClick={() => setGoalModal(false)}>
+              Cancel
+            </button>
+            <Submit pending={pending}>Create goal</Submit>
           </div>
         </form>
       </Modal>
