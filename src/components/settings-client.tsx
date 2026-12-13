@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Download, Trash2, Upload } from "lucide-react";
 import { changePassword, clearData, deleteAccount, loadSampleData, saveNotificationSettings, savePreferences, savePrivacy, updateProfile } from "@/actions/settings";
-import { Field, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
+import { Field, PasswordInput, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
 import { Card } from "@/components/ui";
 
 type Props = {
@@ -242,10 +242,10 @@ export function SettingsClient({ profile, s }: Props) {
           }}
         >
           <Field label="Current password">
-            <input name="current" type="password" required autoComplete="current-password" className="input" />
+            <PasswordInput name="current" required autoComplete="current-password" />
           </Field>
           <Field label="New password" hint="At least 8 characters.">
-            <input name="next" type="password" required minLength={8} autoComplete="new-password" className="input" />
+            <PasswordInput name="next" required minLength={8} autoComplete="new-password" />
           </Field>
           <div className="flex justify-end sm:col-span-2">
             <Submit pending={pending}>Change password</Submit>
@@ -307,7 +307,7 @@ export function SettingsClient({ profile, s }: Props) {
             <p className="text-[13.5px] font-medium text-danger">Delete account</p>
             <p className="mb-3 text-[12px] text-muted">Permanently removes your account and every record. Enter your password (Google accounts: type DELETE).</p>
             <div className="flex flex-wrap gap-2">
-              <input name="password" type="password" className="input !w-44" placeholder="Password (if any)" autoComplete="current-password" />
+              <PasswordInput name="password" className="!w-44" placeholder="Password (if any)" autoComplete="current-password" />
               <input name="confirm" className="input !w-36" placeholder='Type "DELETE"' aria-label="Type DELETE to confirm" />
               <button className="btn btn-danger" disabled={pending}>
                 <Trash2 size={14} /> Delete account

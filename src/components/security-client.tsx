@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
 import { beginTotpSetup, confirmTotp, disableTotp, removePin, setPin } from "@/actions/security";
-import { Field, Modal, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
+import { Field, Modal, PasswordInput, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
 import { Card } from "@/components/ui";
 
 export function SecurityClient({ pinEnabled, totpEnabled, authProvider }: { pinEnabled: boolean; totpEnabled: boolean; authProvider: string }) {
@@ -22,18 +22,18 @@ export function SecurityClient({ pinEnabled, totpEnabled, authProvider }: { pinE
         {pinEnabled ? (
           <div className="space-y-5">
             <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => setPin(formToObject(e.currentTarget)), "PIN changed"); }}>
-              <Field label="Current PIN"><input name="currentPin" type="password" inputMode="numeric" required className="input !w-36" /></Field>
-              <Field label="New PIN (4–6 digits)"><input name="pin" type="password" inputMode="numeric" required pattern="\d{4,6}" className="input !w-36" /></Field>
+              <Field label="Current PIN"><PasswordInput name="currentPin" inputMode="numeric" required className="!w-36" /></Field>
+              <Field label="New PIN (4–6 digits)"><PasswordInput name="pin" inputMode="numeric" required pattern="\d{4,6}" className="!w-36" /></Field>
               <Submit pending={pending}>Change PIN</Submit>
             </form>
             <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => removePin(formToObject(e.currentTarget)), "PIN removed"); }}>
-              <Field label="Remove PIN — enter current PIN"><input name="pin" type="password" inputMode="numeric" required className="input !w-36" /></Field>
+              <Field label="Remove PIN — enter current PIN"><PasswordInput name="pin" inputMode="numeric" required className="!w-36" /></Field>
               <button type="submit" disabled={pending} className="btn btn-danger">Remove PIN</button>
             </form>
           </div>
         ) : (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => setPin(formToObject(e.currentTarget)), "PIN set — you'll unlock with it next time"); }}>
-            <Field label="New PIN (4–6 digits)"><input name="pin" type="password" inputMode="numeric" required pattern="\d{4,6}" placeholder="e.g. 2580" className="input !w-40" /></Field>
+            <Field label="New PIN (4–6 digits)"><PasswordInput name="pin" inputMode="numeric" required pattern="\d{4,6}" placeholder="e.g. 2580" className="!w-40" /></Field>
             <Submit pending={pending}><KeyRound size={14} /> Set PIN</Submit>
           </form>
         )}

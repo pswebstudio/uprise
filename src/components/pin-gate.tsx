@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Lock } from "lucide-react";
 import { verifyPin } from "@/actions/security";
 import { logout } from "@/actions/auth";
-import { Submit, formToObject, useRun } from "@/components/client-ui";
+import { PasswordInput, Submit, formToObject, useRun } from "@/components/client-ui";
 
 export function PinGate({ email }: { email: string }) {
   const { run, pending } = useRun();
@@ -36,11 +36,11 @@ export function PinGate({ email }: { email: string }) {
               run(() => verifyPin(d), undefined, () => { setPin(""); router.refresh(); });
             }}
           >
-            <input
-              name="pin" type="password" inputMode="numeric" autoComplete="current-password" required
+            <PasswordInput
+              name="pin" inputMode="numeric" autoComplete="current-password" required
               minLength={4} maxLength={6} pattern="\d{4,6}" placeholder="••••"
               value={pin} onChange={(e) => setPin(e.target.value.replace(/[^\d]/g, ""))}
-              className="input text-center text-2xl tracking-[0.4em]" autoFocus aria-label="PIN"
+              className="text-center text-2xl tracking-[0.4em]" autoFocus aria-label="PIN"
             />
             <Submit pending={pending} className="w-full">Unlock</Submit>
           </form>

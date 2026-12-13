@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Trash2, X } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition, type InputHTMLAttributes, type ReactNode } from "react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, Trash2, X } from "lucide-react";
 import type { Res } from "@/lib/action";
 
 /* ───────── Toasts ───────── */
@@ -116,6 +116,25 @@ export function DeleteButton({ action, label = "Delete", confirmText = "Delete t
       {pending ? <Loader2 size={13} className="animate-spin" /> : icon && <Trash2 size={13} />}
       {!icon || label !== "Delete" ? label : null}
     </button>
+  );
+}
+
+/** Password input with a show/hide eye toggle. Drop-in replacement for `<input type="password">`. */
+export function PasswordInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input {...props} type={show ? "text" : "password"} className={`input pr-11 ${className}`} />
+      <button
+        type="button"
+        onClick={() => setShow((v) => !v)}
+        aria-label={show ? "Hide password" : "Show password"}
+        title={show ? "Hide" : "Show"}
+        className="btn btn-ghost btn-icon !size-8 absolute right-1.5 top-1/2 -translate-y-1/2 text-muted"
+      >
+        {show ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
+    </div>
   );
 }
 
