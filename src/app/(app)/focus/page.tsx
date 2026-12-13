@@ -27,7 +27,7 @@ export default async function FocusPage() {
 
   return (
     <div>
-      <PageHeader title="Tasks" subtitle="Decide what matters, then protect your attention to do it." />
+      <PageHeader title="Focus & Tasks" subtitle="What matters today, and time protected for it." />
       <FocusWorkspace
         tasks={tasks}
         sessions={sessions}

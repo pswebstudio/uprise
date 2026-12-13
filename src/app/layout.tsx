@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0c0d",
+  themeColor: "#00b386",
 };
 
 export default async function RootLayout({
@@ -45,7 +45,7 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   const theme =
-    (await cookies()).get("hp_theme")?.value === "light" ? "light" : "dark";
+    (await cookies()).get("hp_theme")?.value === "dark" ? "dark" : "light";
 
   return (
     <html lang="en" data-theme={theme} suppressHydrationWarning>

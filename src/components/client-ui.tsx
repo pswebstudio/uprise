@@ -20,7 +20,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2" role="status" aria-live="polite">
+      <div className="pointer-events-none fixed bottom-24 right-4 z-[100] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 lg:bottom-4" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="card fade-in pointer-events-auto flex items-start gap-2.5 px-3.5 py-3 shadow-xl">
             {t.kind === "success" ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-accent" /> : <AlertCircle size={16} className="mt-0.5 shrink-0 text-danger" />}
@@ -78,9 +78,9 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={`card fade-in flex max-h-[92vh] w-full flex-col rounded-b-none shadow-2xl sm:rounded-b-[14px] ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}>
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <h2 className="text-[15px] font-semibold">{title}</h2>
+      <div role="dialog" aria-modal="true" aria-label={title} className={`card sheet-up flex max-h-[92vh] w-full flex-col !rounded-b-none shadow-2xl sm:!rounded-b-[20px] ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}>
+        <div className="flex items-center justify-between px-5 py-4">
+          <h2 className="text-[17px] font-bold">{title}</h2>
           <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">
             <X size={16} />
           </button>

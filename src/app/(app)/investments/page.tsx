@@ -87,8 +87,8 @@ export default async function InvestmentsPage() {
   return (
     <div>
       <PageHeader
-        title="Share Investments"
-        subtitle="Multi-broker FIFO portfolio accounting, XIRR, corporate actions, analytics, watchlist, and reports."
+        title="Portfolio"
+        subtitle="Your shares, profit & loss and trades — all in one place."
       />
       <InvestmentsManager
         portfolio={portfolio}

@@ -15,7 +15,7 @@ export default async function CoachPage() {
   ]);
   return (
     <div>
-      <PageHeader title="AI Coach" subtitle="Evidence from your own data, clearly separated from suggestions and assumptions." />
+      <PageHeader title="AI Coach" subtitle="Simple suggestions based on your own data." />
       <CoachClient goals={g} bad={b} enabled={user.settings.aiUsesData} llm={Boolean(process.env.OPENAI_API_KEY)} />
     </div>
   );

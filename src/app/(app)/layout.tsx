@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
-  const theme = (await cookies()).get("hp_theme")?.value === "light" ? "light" : "dark";
+  const theme = (await cookies()).get("hp_theme")?.value === "dark" ? "dark" : "light";
   return (
     <AppShell theme={theme} user={{ name: user.fullName, email: user.email, avatar: user.avatarUrl, browser: user.settings.browserNotifications }}>
       {children}

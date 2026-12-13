@@ -397,72 +397,62 @@ export function InvestmentsManager({
   };
 
   const TABS: { key: TabKey; label: string }[] = [
-    { key: "holdings", label: `Holdings (${activeHoldingsCount})` },
-    { key: "transactions", label: `Transactions (${transactions.length})` },
-    { key: "analytics", label: "Analytics & Brokers" },
-    { key: "watchlist", label: `Watchlist (${watchlist.length})` },
-    { key: "goals", label: `Goals (${goals.length})` },
-    { key: "import", label: "Import & Reports" },
+    { key: "holdings", label: `Holdings${activeHoldingsCount ? ` (${activeHoldingsCount})` : ""}` },
+    { key: "transactions", label: "Activity" },
+    { key: "analytics", label: "Insights" },
+    { key: "watchlist", label: `Watchlist${watchlist.length ? ` (${watchlist.length})` : ""}` },
+    { key: "goals", label: `Goals${goals.length ? ` (${goals.length})` : ""}` },
+    { key: "import", label: "Import" },
   ];
 
   return (
     <div className="space-y-6">
-      {/* 8 Portfolio Summary Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat
-          label="Lifetime buy amount"
-          value={`₹${money(portfolio.lifetimeBuyAmount)}`}
-          sub="All historical BUY trades (incl. sold)"
-          icon={ArrowUpRight}
-        />
-        <Stat
-          label="Lifetime sell amount"
-          value={`₹${money(portfolio.lifetimeSellAmount)}`}
-          sub="Total proceeds from SELL trades"
-          icon={ArrowDownLeft}
-        />
-        <Stat
-          label="Net cash invested"
-          value={`₹${money(portfolio.netCashInvested)}`}
-          sub="Buy − Sell cash flow (not cost basis)"
-          icon={IndianRupee}
-        />
-        <Stat
-          label="Current invested amount"
-          value={`₹${money(portfolio.totalInvested)}`}
-          sub={`FIFO cost of ${activeHoldingsCount} active holdings`}
-          icon={IndianRupee}
-          tone="accent"
-        />
-        <Stat
-          label="Current market value"
-          value={`₹${money(portfolio.totalCurrentValue)}`}
-          sub={`${portfolio.profitableCount} profitable · ${portfolio.lossMakingCount} in loss`}
-          icon={TrendingUp}
-          tone="accent"
-        />
-        <Stat
-          label="Unrealized profit / loss"
-          value={signedMoney(portfolio.totalUnrealizedPnl)}
-          sub={`${portfolio.totalPnlPct >= 0 ? "+" : ""}${portfolio.totalPnlPct.toFixed(2)}% on unsold shares`}
-          icon={portfolio.totalUnrealizedPnl >= 0 ? TrendingUp : TrendingDown}
-          tone={portfolio.totalUnrealizedPnl >= 0 ? "accent" : "danger"}
-        />
-        <Stat
-          label="Realized profit / loss"
-          value={signedMoney(portfolio.totalRealizedPnl)}
-          sub="Actual P&L from completed sells"
-          icon={portfolio.totalRealizedPnl >= 0 ? TrendingUp : TrendingDown}
-          tone={portfolio.totalRealizedPnl >= 0 ? "accent" : "danger"}
-        />
-        <Stat
-          label="Overall profit / loss"
-          value={signedMoney(portfolio.totalPnl)}
-          sub={`${portfolio.overallPnlPct >= 0 ? "+" : ""}${portfolio.overallPnlPct.toFixed(2)}% · XIRR ${portfolio.xirrPct !== null ? `${portfolio.xirrPct}%` : "—"}`}
-          icon={Activity}
-          tone={portfolio.totalPnl >= 0 ? "accent" : "danger"}
-        />
-      </div>
+      {/* Portfolio hero — one big number, three supporting facts. Details live in Insights. */}
+      <section className="card overflow-hidden !border-transparent bg-gradient-to-br from-accent to-[#008f6a] text-white shadow-[0_16px_36px_-16px_rgba(0,179,134,.55)]">
+        <div className="p-5 sm:p-7">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[13px] font-semibold uppercase tracking-wider text-white/75">Current value · {activeHoldingsCount} shares</p>
+              <p className="mt-1 text-[34px] font-bold leading-none tabular-nums tracking-tight sm:text-[42px]">₹{money(portfolio.totalCurrentValue)}</p>
+              <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold tabular-nums">
+                {portfolio.totalUnrealizedPnl >= 0 ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
+                {signedMoney(portfolio.totalUnrealizedPnl)} ({portfolio.totalPnlPct >= 0 ? "+" : ""}{portfolio.totalPnlPct.toFixed(2)}%) notional
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn !border-transparent bg-white !text-[#007a5b] shadow-none hover:!bg-white/90" onClick={() => setHoldingModal({ open: true })}>
+                <Plus size={15} /> Add share
+              </button>
+              {portfolio.holdings.length > 0 && (
+                <button
+                  type="button" disabled={pending}
+                  className="btn !border-white/40 bg-transparent !text-white shadow-none hover:!bg-white/10"
+                  onClick={() => run(() => refreshMarketPrices(), undefined, (res) => {
+                    if (!res) return;
+                    toast(res.failed > 0 && res.updated === 0 ? "error" : "success",
+                      res.failed > 0 ? (res.updated === 0 && res.message ? res.message : `Updated ${res.updated} price(s); ${res.failed} failed.`) : `Updated ${res.updated} market price(s).`);
+                  })}
+                >
+                  <RefreshCw size={14} className={pending ? "animate-spin" : ""} /> Refresh prices
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/25 pt-4 sm:grid-cols-4">
+            {[
+              { label: "Invested", value: `₹${money(portfolio.totalInvested)}` },
+              { label: "Total P&L (incl. realised)", value: signedMoney(portfolio.totalPnl) },
+              { label: "Today's P&L", value: signedMoney(portfolio.todayPnl) },
+              { label: "XIRR", value: portfolio.xirrPct !== null ? `${portfolio.xirrPct}% p.a.` : "—" },
+            ].map((s) => (
+              <div key={s.label}>
+                <p className="text-[11.5px] font-semibold uppercase tracking-wider text-white/70">{s.label}</p>
+                <p className="mt-0.5 truncate text-[15px] font-bold tabular-nums sm:text-base">{s.value}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* Recent Performance */}
       <Card
@@ -522,103 +512,74 @@ export function InvestmentsManager({
         )}
       </Card>
 
-      {/* Navigation Tabs + Quick Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2">
-        <div className="flex flex-wrap gap-1">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              className={`rounded-[8px] px-3 py-1.5 text-[12.5px] font-medium transition ${
-                tab === t.key ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {portfolio.holdings.length > 0 && (
-            <button
-              type="button"
-              disabled={pending}
-              className="btn btn-ghost btn-sm"
-              onClick={() =>
-                run(
-                  () => refreshMarketPrices(),
-                  undefined,
-                  (res) => {
-                    if (!res) return;
-                    toast(
-                      res.failed > 0 && res.updated === 0 ? "error" : "success",
-                      res.failed > 0
-                        ? res.updated === 0 && res.message
-                          ? res.message
-                          : `Updated ${res.updated} price(s); ${res.failed} failed.`
-                        : `Updated ${res.updated} market price(s).`,
-                    );
-                  },
-                )
-              }
-            >
-              <RefreshCw size={13} className={pending ? "animate-spin" : ""} /> Refresh prices
-            </button>
-          )}
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setHoldingModal({ open: true })}>
-            <Plus size={14} /> Add share
+      {/* Tabs — pill rail, scrolls sideways on mobile */}
+      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:px-0">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            aria-pressed={tab === t.key}
+            className={`whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition ${
+              tab === t.key ? "bg-fg text-bg" : "bg-surface text-muted ring-1 ring-line hover:text-fg"
+            }`}
+          >
+            {t.label}
           </button>
-        </div>
+        ))}
       </div>
 
       {/* TAB 1: HOLDINGS */}
       {tab === "holdings" && (
         <Card title="Stock holdings">
-          <div className="mb-4 flex flex-wrap items-center gap-2.5">
-            <div className="relative min-w-[180px] flex-1">
-              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search symbol, company, sector, ISIN..."
-                className="input h-9 pl-8 text-[12.5px]"
-              />
+          <div className="mb-4 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative min-w-[180px] flex-1">
+                <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search shares…"
+                  className="input !rounded-full pl-10"
+                  aria-label="Search shares"
+                />
+              </div>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="input !rounded-full w-40" aria-label="Sort holdings">
+                <option value="value">Sort: Value</option>
+                <option value="pnl">Sort: P&amp;L</option>
+                <option value="return">Sort: Return %</option>
+                <option value="invested">Sort: Invested</option>
+                <option value="name">Sort: Company</option>
+              </select>
             </div>
-            <select value={brokerFilter} onChange={(e) => setBrokerFilter(e.target.value)} className="input h-9 w-40 py-1 text-[12.5px]">
-              <option value="all">All brokers</option>
-              <option value="manual">Manual</option>
-              {brokers.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.broker} ({b.accountLabel})
-                </option>
-              ))}
-            </select>
-            <select value={pnlFilter} onChange={(e) => setPnlFilter(e.target.value as typeof pnlFilter)} className="input h-9 w-36 py-1 text-[12.5px]">
-              <option value="all">P&amp;L: All</option>
-              <option value="profit">Profitable only</option>
-              <option value="loss">Loss-making only</option>
-            </select>
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="input h-9 w-36 py-1 text-[12.5px]">
-              <option value="value">Sort: Value</option>
-              <option value="pnl">Sort: P&amp;L</option>
-              <option value="return">Sort: Return %</option>
-              <option value="invested">Sort: Invested</option>
-              <option value="name">Sort: Company</option>
-            </select>
-            <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as typeof groupBy)} className="input h-9 w-36 py-1 text-[12.5px]">
-              <option value="none">Group: None</option>
-              <option value="broker">Group: Broker</option>
-              <option value="sector">Group: Sector</option>
-            </select>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-muted">
-              <input
-                type="checkbox"
-                checked={showClosed}
-                onChange={(e) => setShowClosed(e.target.checked)}
-                className="accent-[var(--accent)]"
-              />
-              Show closed (0 qty)
-            </label>
+            <details>
+              <summary className="cursor-pointer text-[13px] font-semibold text-muted hover:text-fg">More filters</summary>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+                <select value={brokerFilter} onChange={(e) => setBrokerFilter(e.target.value)} className="input !rounded-full w-44" aria-label="Filter by broker">
+                  <option value="all">All brokers</option>
+                  <option value="manual">Manual</option>
+                  {brokers.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.broker} ({b.accountLabel})
+                    </option>
+                  ))}
+                </select>
+                <select value={pnlFilter} onChange={(e) => setPnlFilter(e.target.value as typeof pnlFilter)} className="input !rounded-full w-44" aria-label="Filter by profit or loss">
+                  <option value="all">P&amp;L: All</option>
+                  <option value="profit">Profitable only</option>
+                  <option value="loss">Loss-making only</option>
+                </select>
+                <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as typeof groupBy)} className="input !rounded-full w-40" aria-label="Group holdings">
+                  <option value="none">Group: None</option>
+                  <option value="broker">Group: Broker</option>
+                  <option value="sector">Group: Sector</option>
+                </select>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] text-muted">
+                  <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="size-4 accent-[var(--accent)]" />
+                  Show closed (0 qty)
+                </label>
+              </div>
+            </details>
           </div>
 
           {filteredHoldings.length === 0 ? (
@@ -642,7 +603,27 @@ export function InvestmentsManager({
               {groupedHoldings.map((grp) => (
                 <div key={grp.label || "all"}>
                   {grp.label && <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted">{grp.label}</p>}
-                  <div className="overflow-x-auto">
+                  {/* Mobile: tappable cards instead of a squeezed table */}
+                  <ul className="divide-y divide-line lg:hidden">
+                    {grp.items.map((h) => (
+                      <li key={h.id}>
+                        <button type="button" onClick={() => setDetailHolding(h)} className="flex w-full items-center gap-3 py-3.5 text-left">
+                          <ShareLogo symbol={h.symbol} companyName={h.companyName} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold">{h.companyName || h.symbol}</span>
+                            <span className="block text-[12.5px] text-muted tabular-nums">{h.quantityHeld} sh · avg ₹{money(h.avgBuyPrice)}</span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            <span className="block font-bold tabular-nums">₹{money(h.currentValue)}</span>
+                            <span className={`block text-[12.5px] font-semibold tabular-nums ${h.unrealizedPnl >= 0 ? "pnl-up" : "pnl-down"}`}>
+                              {signedMoney(h.unrealizedPnl)} ({h.unrealizedPnlPct >= 0 ? "+" : ""}{h.unrealizedPnlPct.toFixed(1)}%)
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="hidden overflow-x-auto lg:block">
                     <table className="w-full min-w-[880px] text-left text-[13px]">
                       <thead>
                         <tr className="border-b border-line text-[11px] uppercase tracking-wide text-muted">
@@ -849,6 +830,12 @@ export function InvestmentsManager({
       {/* TAB 3: ANALYTICS & BROKERS */}
       {tab === "analytics" && (
         <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="Bought (lifetime)" value={`₹${money(portfolio.lifetimeBuyAmount)}`} sub="All BUY trades, incl. sold" icon={ArrowUpRight} />
+            <Stat label="Sold (lifetime)" value={`₹${money(portfolio.lifetimeSellAmount)}`} sub="Proceeds from SELL trades" icon={ArrowDownLeft} />
+            <Stat label="Realised P&L" value={signedMoney(portfolio.totalRealizedPnl)} sub="From completed sells" icon={Activity} tone={portfolio.totalRealizedPnl >= 0 ? "accent" : "danger"} />
+            <Stat label="Net cash in shares" value={`₹${money(portfolio.netCashInvested)}`} sub="Buys − sells (cash basis)" icon={IndianRupee} />
+          </div>
           <div className="grid gap-6 lg:grid-cols-2">
             <Card
               title="Broker accounts"

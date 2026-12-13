@@ -30,7 +30,7 @@ export default async function HabitsPage() {
   }));
   return (
     <div>
-      <PageHeader title="Habits" subtitle="Build routines that compound. Check in daily, review trends any time." />
+      <PageHeader title="Habits" subtitle="Small daily actions. Check in, build your streak." />
       <HabitsManager cards={cards} today={today} />
     </div>
   );

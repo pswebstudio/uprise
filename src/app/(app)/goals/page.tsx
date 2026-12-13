@@ -27,7 +27,7 @@ export default async function GoalsPage() {
     }));
   return (
     <div>
-      <PageHeader title="Goals & Future Vision" subtitle="Turn direction into milestones, and milestones into daily action." />
+      <PageHeader title="Goals" subtitle="What you're working towards, and how close you are." />
       <Tabs current="goals" tabs={[{ key: "goals", label: "Goals", href: "/goals" }, { key: "vision", label: "Future Vision", href: "/vision" }]} />
       <GoalsManager goals={goals} today={snap.today} />
     </div>

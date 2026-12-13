@@ -5,89 +5,68 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  BarChart3,
-  Bell,
-  BookMarked,
-  BookOpen,
-  Calculator,
-  CalendarClock,
-  CalendarDays,
-  Check,
-  Compass,
-  GitBranch,
-  LayoutDashboard,
-  Lightbulb,
-  LogOut,
-  Menu,
-  Moon,
-  Repeat,
-  Settings,
-  ShieldBan,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  Target,
-  Timer,
-  TrendingUp,
-  Trophy,
-  Wallet,
-  CalendarCheck2,
-  X,
+  BarChart3, Bell, BookMarked, BookOpen, Calculator, CalendarCheck2, CalendarClock, CalendarDays,
+  Check, Compass, GitBranch, Home, Lightbulb, LogOut, Menu, Moon, Repeat, Search, Settings,
+  ShieldBan, ShieldCheck, Sparkles, Sun, Target, Timer, TrendingUp, Trophy, Wallet, X,
+  type LucideIcon,
 } from "lucide-react";
 import { logout } from "@/actions/auth";
 import { setTheme } from "@/actions/settings";
 
-type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; also?: string[] };
+type NavItem = { href: string; label: string; icon: LucideIcon; also?: string[] };
 
-const NAV_GROUPS: { title?: string; items: NavItem[] }[] = [
+/** Only these four matter day-to-day. Everything else lives under "More". */
+const PRIMARY: NavItem[] = [
+  { href: "/dashboard", label: "Home", icon: Home },
+  { href: "/investments", label: "Portfolio", icon: TrendingUp },
+  { href: "/cash-flow", label: "Cash Flow", icon: Wallet },
+  { href: "/today", label: "My Day", icon: Sun },
+];
+
+const MORE_GROUPS: { title: string; items: NavItem[] }[] = [
   {
-    items: [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }],
-  },
-  {
-    title: "My Life",
+    title: "My Day & Life",
     items: [
-      { href: "/today", label: "My Day", icon: Sun },
-      { href: "/routine", label: "Daily Routine", icon: CalendarClock },
+      { href: "/routine", label: "Routine", icon: CalendarClock },
       { href: "/habits", label: "Habits", icon: Repeat },
-      { href: "/bad-habits", label: "Break Bad Habits", icon: ShieldBan },
-      { href: "/goals", label: "Goals & Future Vision", icon: Target, also: ["/vision"] },
-      { href: "/focus", label: "Tasks & Focus", icon: Timer },
-      { href: "/journal", label: "Journal", icon: BookOpen },
-      { href: "/decisions", label: "Decision Journal", icon: BookMarked },
+      { href: "/bad-habits", label: "Bad Habits", icon: ShieldBan },
+      { href: "/focus", label: "Focus & Tasks", icon: Timer },
+      { href: "/goals", label: "Goals", icon: Target, also: ["/vision"] },
       { href: "/calendar", label: "Calendar", icon: CalendarDays },
+      { href: "/journal", label: "Journal", icon: BookOpen },
+      { href: "/decisions", label: "Decisions", icon: BookMarked },
     ],
   },
   {
-    title: "My Money",
+    title: "Money",
     items: [
-      { href: "/cash-flow", label: "Daily Cash Flow", icon: Wallet },
-      { href: "/investments", label: "Share Investments", icon: TrendingUp },
       { href: "/financial-health", label: "Financial Health", icon: ShieldCheck },
-      { href: "/what-if", label: "What-If Simulator", icon: Calculator },
+      { href: "/what-if", label: "What-If", icon: Calculator },
     ],
   },
   {
-    title: "My Progress",
+    title: "Progress",
     items: [
       { href: "/analytics", label: "Analytics", icon: BarChart3 },
-      { href: "/timeline", label: "Life Progress Timeline", icon: GitBranch },
-      { href: "/patterns", label: "Personal Pattern Detector", icon: Lightbulb },
-      { href: "/future-self", label: "Future Self Simulator", icon: Compass },
-      { href: "/weekly-review", label: "Weekly Life Review", icon: CalendarCheck2 },
+      { href: "/timeline", label: "Timeline", icon: GitBranch },
+      { href: "/patterns", label: "Patterns", icon: Lightbulb },
+      { href: "/future-self", label: "Future Self", icon: Compass },
+      { href: "/weekly-review", label: "Weekly Review", icon: CalendarCheck2 },
       { href: "/achievements", label: "Achievements", icon: Trophy },
-    ],
-  },
-  {
-    items: [
       { href: "/coach", label: "AI Coach", icon: Sparkles },
-      { href: "/settings", label: "Settings", icon: Settings },
     ],
   },
 ];
 
+const ALL_ITEMS = [...PRIMARY, ...MORE_GROUPS.flatMap((g) => g.items), { href: "/settings", label: "Settings", icon: Settings }];
+
+function isActive(path: string, n: NavItem) {
+  return path === n.href || path.startsWith(n.href + "/") || n.also?.some((a) => path.startsWith(a));
+}
+
 type Notif = { id: string; title: string; body: string | null; link: string | null; readAt: string | null; createdAt: string };
 
-function Bell_({ browser }: { browser: boolean }) {
+function BellButton({ browser }: { browser: boolean }) {
   const [items, setItems] = useState<Notif[]>([]);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -109,12 +88,9 @@ function Bell_({ browser }: { browser: boolean }) {
   }, [browser]);
 
   useEffect(() => {
-    const initial = setTimeout(load, 800);
+    const t0 = setTimeout(load, 800);
     const t = setInterval(load, 60000);
-    return () => {
-      clearTimeout(initial);
-      clearInterval(t);
-    };
+    return () => { clearTimeout(t0); clearInterval(t); };
   }, [load]);
 
   useEffect(() => {
@@ -131,27 +107,27 @@ function Bell_({ browser }: { browser: boolean }) {
   return (
     <div className="relative" ref={ref}>
       <button className="btn btn-ghost btn-icon relative" onClick={() => setOpen((o) => !o)} aria-label="Notifications">
-        <Bell size={17} />
-        {unread > 0 && <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold leading-4 text-accent-fg">{unread}</span>}
+        <Bell size={19} />
+        {unread > 0 && <span className="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold leading-4 text-accent-fg">{unread}</span>}
       </button>
       {open && (
-        <div className="card fade-in absolute right-0 top-10 z-50 w-[min(22rem,calc(100vw-2rem))] shadow-2xl">
-          <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <span className="section-title">Notifications</span>
+        <div className="card fade-in absolute right-0 top-11 z-50 w-[min(22rem,calc(100vw-2rem))] shadow-2xl">
+          <div className="flex items-center justify-between px-4 py-3">
+            <span className="font-semibold">Notifications</span>
             {unread > 0 && (
-              <button className="flex items-center gap-1 text-[12px] text-muted hover:text-fg" onClick={() => markRead()}>
-                <Check size={12} /> Mark all read
+              <button className="flex items-center gap-1 text-[13px] text-muted hover:text-fg" onClick={() => markRead()}>
+                <Check size={13} /> Mark all read
               </button>
             )}
           </div>
-          <div className="max-h-96 overflow-y-auto">
-            {items.length === 0 && <p className="px-4 py-8 text-center text-[13px] text-muted">You&apos;re all caught up.</p>}
+          <div className="max-h-96 overflow-y-auto border-t border-line">
+            {items.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted">You&apos;re all caught up.</p>}
             {items.map((n) => (
               <Link key={n.id} href={n.link ?? "#"} onClick={() => { markRead(n.id); setOpen(false); }} className="flex gap-3 border-b border-line px-4 py-3 last:border-0 hover:bg-surface2">
                 <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${n.readAt ? "bg-transparent" : "bg-accent"}`} />
                 <span className="min-w-0">
-                  <span className="block text-[13px] font-medium">{n.title}</span>
-                  {n.body && <span className="block text-[12px] text-muted">{n.body}</span>}
+                  <span className="block text-sm font-medium">{n.title}</span>
+                  {n.body && <span className="block text-[13px] text-muted">{n.body}</span>}
                 </span>
               </Link>
             ))}
@@ -164,9 +140,11 @@ function Bell_({ browser }: { browser: boolean }) {
 
 export function AppShell({ user, theme, children }: { user: { name: string; email: string; avatar: string | null; browser: boolean }; theme: "dark" | "light"; children: ReactNode }) {
   const path = usePathname();
-  const [open, setOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [mode, setMode] = useState(theme);
-  useEffect(() => setOpen(false), [path]);
+  const [prevPath, setPrevPath] = useState(path);
+  if (prevPath !== path) { setPrevPath(path); setMoreOpen(false); setQuery(""); }
 
   const toggle = () => {
     const next = mode === "dark" ? "light" : "dark";
@@ -177,84 +155,147 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
   };
 
   const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+  const q = query.trim().toLowerCase();
+  const filteredMore = ALL_ITEMS.filter((n) => !PRIMARY.some((p) => p.href === n.href)).filter((n) => !q || n.label.toLowerCase().includes(q));
+  const inMore = MORE_GROUPS.some((g) => g.items.some((n) => isActive(path, n))) || path.startsWith("/settings");
+  const current = ALL_ITEMS.find((n) => isActive(path, n));
+
+  const userBox = (
+    <div className="flex items-center gap-2.5 px-1 py-1">
+      {user.avatar ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={user.avatar} alt="" className="size-9 rounded-full object-cover" />
+      ) : (
+        <div className="grid size-9 place-items-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">{initials}</div>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold">{user.name}</p>
+        <p className="truncate text-xs text-muted">{user.email}</p>
+      </div>
+      <form action={logout}>
+        <button className="btn btn-ghost btn-icon" aria-label="Sign out" title="Sign out"><LogOut size={16} /></button>
+      </form>
+    </div>
+  );
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <Link href="/dashboard" className="flex items-center gap-2.5 px-5 py-5">
-        <Image src="/icon.png" alt="" width={32} height={32} priority className="size-8 rounded-[9px] object-contain" />
-        <span className="text-[15px] font-semibold tracking-tight">Uprise</span>
+      <Link href="/dashboard" className="flex items-center gap-2.5 px-5 pb-4 pt-6">
+        <Image src="/icon.png" alt="" width={34} height={34} priority className="size-9 rounded-[10px] object-contain" />
+        <span className="text-[17px] font-bold tracking-tight">Uprise</span>
       </Link>
-      <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-4">
-        {NAV_GROUPS.map((group, idx) => (
-          <div key={group.title ?? idx} className="space-y-0.5">
-            {group.title && (
-              <p className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted/80">
-                {group.title}
-              </p>
-            )}
+
+      <nav className="space-y-1 px-3" aria-label="Main">
+        {PRIMARY.map((n) => {
+          const active = isActive(path, n);
+          return (
+            <Link key={n.href} href={n.href} className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 text-[15px] font-semibold transition ${active ? "bg-accent-soft text-accent" : "text-fg/80 hover:bg-surface2"}`}>
+              <n.icon size={19} />{n.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="mx-5 my-4 border-t border-line" />
+
+      <div className="px-4 pb-2">
+        <div className="relative">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a section…" className="input !min-h-10 !rounded-full !py-2 pl-9 text-sm" aria-label="Search sections" />
+        </div>
+      </div>
+      <p className="px-5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted">All sections</p>
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label="All sections">
+        {(q ? [{ title: "", items: filteredMore }] : MORE_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => filteredMore.some((f) => f.href === n.href)) }))).filter((g) => g.items.length).map((group) => (
+          <div key={group.title} className="pt-2">
+            {group.title && <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted/70">{group.title}</p>}
             {group.items.map((n) => {
-              const active = path === n.href || path.startsWith(n.href + "/") || n.also?.some((a) => path.startsWith(a));
+              const active = isActive(path, n);
               return (
-                <Link key={n.href} href={n.href} className={`flex items-center gap-3 rounded-[9px] px-3 py-2 text-[13px] font-medium transition ${active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
-                  <n.icon size={16} />
-                  {n.label}
+                <Link key={n.href} href={n.href} className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
+                  <n.icon size={16} />{n.label}
                 </Link>
               );
             })}
           </div>
         ))}
+        <Link href="/settings" className={`mt-2 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium ${path.startsWith("/settings") ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
+          <Settings size={16} />Settings
+        </Link>
+        {q && filteredMore.length === 0 && <p className="px-3 py-3 text-sm text-muted">No section matches “{query}”.</p>}
       </nav>
-      <div className="border-t border-line p-3">
-        <div className="flex items-center gap-2.5 rounded-[9px] px-2 py-1.5">
-          {user.avatar ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={user.avatar} alt="" className="size-8 rounded-full object-cover" />
-          ) : (
-            <div className="grid size-8 place-items-center rounded-full bg-surface2 text-[11px] font-semibold">{initials}</div>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-medium">{user.name}</p>
-            <p className="truncate text-[11px] text-muted">{user.email}</p>
-          </div>
-          <form action={logout}>
-            <button className="btn btn-ghost btn-icon" aria-label="Sign out" title="Sign out">
-              <LogOut size={15} />
-            </button>
-          </form>
-        </div>
-      </div>
+      <div className="border-t border-line p-3">{userBox}</div>
     </div>
   );
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-line bg-surface lg:block">{sidebar}</aside>
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
-          <aside className="fade-in absolute inset-y-0 left-0 w-64 border-r border-line bg-surface">
-            <button className="btn btn-ghost btn-icon absolute right-2 top-3" onClick={() => setOpen(false)} aria-label="Close menu">
-              <X size={16} />
-            </button>
-            {sidebar}
-          </aside>
-        </div>
-      )}
-      <div className="min-w-0 lg:pl-60">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-bg/85 px-4 backdrop-blur sm:px-6">
-          <button className="btn btn-ghost btn-icon lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
-            <Menu size={18} />
-          </button>
-          <div className="hidden lg:block" />
-          <div className="flex items-center gap-1">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-line bg-surface lg:block">{sidebar}</aside>
+
+      <div className="min-w-0 lg:pl-[248px]">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-line bg-surface/90 px-4 backdrop-blur sm:px-6">
+          <Link href="/dashboard" className="flex items-center gap-2 lg:hidden">
+            <Image src="/icon.png" alt="" width={28} height={28} className="size-7 rounded-lg object-contain" />
+            <span className="font-bold tracking-tight">Uprise</span>
+          </Link>
+          <p className="hidden truncate text-[15px] font-semibold text-muted lg:block">{current?.label ?? ""}</p>
+          <div className="flex items-center gap-0.5">
             <button className="btn btn-ghost btn-icon" onClick={toggle} aria-label="Toggle theme" title={mode === "dark" ? "Switch to light" : "Switch to dark"}>
-              {mode === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+              {mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <Bell_ browser={user.browser} />
+            <BellButton browser={user.browser} />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+
+        <main className="mx-auto w-full max-w-[1080px] min-w-0 px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:pb-12">{children}</main>
       </div>
+
+      {/* Mobile bottom tab bar — Groww style */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Main">
+        <div className="mx-auto grid max-w-lg grid-cols-5">
+          {PRIMARY.map((n) => {
+            const active = isActive(path, n);
+            return (
+              <Link key={n.href} href={n.href} className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold ${active ? "text-accent" : "text-muted"}`}>
+                <n.icon size={21} />{n.label === "Cash Flow" ? "Cash" : n.label}
+                {active && <span className="size-1 rounded-full bg-accent" />}
+              </Link>
+            );
+          })}
+          <button type="button" onClick={() => setMoreOpen(true)} className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold ${inMore ? "text-accent" : "text-muted"}`} aria-haspopup="dialog">
+            <Menu size={21} />More{inMore && <span className="size-1 rounded-full bg-accent" />}
+          </button>
+        </div>
+      </nav>
+
+      {moreOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="All sections">
+          <div className="absolute inset-0 bg-black/55" onClick={() => setMoreOpen(false)} />
+          <div className="sheet-up absolute inset-x-0 bottom-0 max-h-[86vh] overflow-y-auto rounded-t-3xl bg-surface px-5 pb-8 pt-4 shadow-2xl">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold">All sections</h2>
+              <button className="btn btn-ghost btn-icon" onClick={() => setMoreOpen(false)} aria-label="Close menu"><X size={18} /></button>
+            </div>
+            {[...MORE_GROUPS, { title: "More", items: [{ href: "/settings", label: "Settings", icon: Settings }] }].map((group) => (
+              <div key={group.title} className="mb-4">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">{group.title}</p>
+                <div className="grid grid-cols-4 gap-2">
+                  {group.items.map((n) => {
+                    const active = isActive(path, n);
+                    return (
+                      <Link key={n.href} href={n.href} className={`flex flex-col items-center gap-1.5 rounded-2xl px-1 py-3 text-center text-[11px] font-semibold leading-tight ${active ? "bg-accent-soft text-accent" : "bg-surface2 text-fg/85"}`}>
+                        <n.icon size={20} />{n.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <div className="mt-2 border-t border-line pt-4">{userBox}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

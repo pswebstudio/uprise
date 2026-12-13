@@ -17,10 +17,10 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
             priority
             className="size-9 rounded-[10px] object-contain"
           />
-          <span className="text-lg font-semibold tracking-tight">Uprise</span>
+          <span className="text-xl font-bold tracking-tight">Uprise</span>
         </div>
-        <div className="card p-6 shadow-xl">{children}</div>
-        <p className="mt-6 text-center text-[12px] text-muted">Your personal operating system for building discipline.</p>
+        <div className="card p-6 shadow-xl sm:p-7">{children}</div>
+        <p className="mt-6 text-center text-[13px] text-muted">Track shares, cash flow and your habits — in one simple place.</p>
       </div>
     </main>
   );
