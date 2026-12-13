@@ -16,6 +16,9 @@ export type SessionUser = {
   fullName: string;
   avatarUrl: string | null;
   timezone: string;
+  pinEnabled: boolean;
+  totpEnabled: boolean;
+  authProvider: string;
   settings: Settings;
 };
 
@@ -44,10 +47,21 @@ export function verifyPassword(password: string, stored: string): Promise<boolea
 export const sha256 = (v: string) => crypto.createHash("sha256").update(v).digest("hex");
 export const randomToken = () => crypto.randomBytes(32).toString("base64url");
 
-export async function createSession(userId: string) {
+export async function createSession(
+  userId: string,
+  opts: { authLevel?: "full" | "preauth"; pinVerified?: boolean; ttlMinutes?: number } = {},
+) {
   const token = randomToken();
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
-  await db.insert(sessions).values({ userId, tokenHash: sha256(token), expiresAt });
+  const expiresAt = opts.ttlMinutes
+    ? new Date(Date.now() + opts.ttlMinutes * 60000)
+    : new Date(Date.now() + SESSION_DAYS * 86400000);
+  await db.insert(sessions).values({
+    userId, tokenHash: sha256(token), expiresAt,
+    authLevel: opts.authLevel ?? "full",
+    // A fresh interactive login is PIN-verified only if the user has no PIN
+    // (checked by callers via pinVerified opt); default false = gate shown.
+    pinVerified: opts.pinVerified ?? false,
+  });
   const h = await headers();
   const proto = h.get("x-forwarded-proto");
   const host = h.get("host") ?? "";
@@ -79,10 +93,13 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
       fullName: profiles.fullName,
       avatarUrl: profiles.avatarUrl,
       timezone: profiles.timezone,
+      pinEnabled: profiles.pinEnabled,
+      totpEnabled: profiles.totpEnabled,
+      authProvider: profiles.authProvider,
     })
     .from(sessions)
     .innerJoin(profiles, eq(sessions.userId, profiles.id))
-    .where(and(eq(sessions.tokenHash, sha256(token)), gt(sessions.expiresAt, new Date())))
+    .where(and(eq(sessions.tokenHash, sha256(token)), eq(sessions.authLevel, "full"), gt(sessions.expiresAt, new Date())))
     .limit(1);
   const p = rows[0];
   if (!p) return null;
@@ -93,6 +110,18 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
   }
   return { ...p, settings };
 });
+
+/** Current session row (any level) for PIN/2FA gating. */
+export async function getSessionInfo() {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const [row] = await db
+    .select({ id: sessions.id, userId: sessions.userId, authLevel: sessions.authLevel, pinVerified: sessions.pinVerified })
+    .from(sessions)
+    .where(and(eq(sessions.tokenHash, sha256(token)), gt(sessions.expiresAt, new Date())))
+    .limit(1);
+  return row ?? null;
+}
 
 export async function requireUser(): Promise<SessionUser> {
   const user = await getUser();

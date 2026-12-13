@@ -10,6 +10,15 @@ export const runtime = "nodejs";
 const MAX_FILE_BYTES = 5_000_000;
 
 export async function POST(request: Request) {
+  try {
+    return await handlePreview(request);
+  } catch (error) {
+    console.error("[share-import:preview]", error);
+    return Response.json({ error: "Could not process this statement file. Please try again, or export it as CSV/XLSX from your broker." }, { status: 500 });
+  }
+}
+
+async function handlePreview(request: Request) {
   const user = await getUser();
   if (!user) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
 
@@ -57,7 +66,12 @@ export async function POST(request: Request) {
         .from(shareTransactions)
         .where(and(eq(shareTransactions.userId, user.id), inArray(shareTransactions.dedupeHash, hashes)));
       const existingSet = new Set(existing.map((row) => row.dedupeHash).filter(Boolean));
-      duplicateCount = preview.rows.filter((row) => existingSet.has(row.dedupeHash)).length;
+      const seenInFile = new Set<string>();
+      duplicateCount = preview.rows.filter((row) => {
+        const dup = existingSet.has(row.dedupeHash) || seenInFile.has(row.dedupeHash);
+        seenInFile.add(row.dedupeHash);
+        return dup;
+      }).length;
     }
 
     return Response.json({ data: { ...preview, duplicateCount } });

@@ -15,7 +15,7 @@ import {
 import { fail, guard } from "@/lib/action";
 import { todayIn } from "@/lib/dates";
 import { parseHoldingsCsv, SUPPORTED_BROKERS } from "@/lib/investment-import";
-import { fetchIndianStockQuote } from "@/lib/market-data";
+import { fetchIndianStockQuote, getMarketDataStatus, getQuoteProvider } from "@/lib/market-data";
 import { dateStr, id, oneOf, optDate, optStr, str } from "@/lib/validators";
 
 const posNum = (label: string) =>
@@ -100,6 +100,11 @@ export async function saveHolding(input: unknown) {
       .parse(input);
 
     if (d.id) {
+      const [existingRow] = await db
+        .select({ currentPrice: shareHoldings.currentPrice })
+        .from(shareHoldings)
+        .where(and(eq(shareHoldings.id, d.id), eq(shareHoldings.userId, u.id)));
+      const priceChanged = !existingRow || existingRow.currentPrice !== d.currentPrice;
       await db
         .update(shareHoldings)
         .set({
@@ -110,6 +115,14 @@ export async function saveHolding(input: unknown) {
           isin: d.isin,
           sector: d.sector,
           currentPrice: d.currentPrice,
+          // Only re-stamp provenance when the price itself changed.
+          ...(priceChanged
+            ? {
+                previousClose: null, dayChange: null, dayChangePct: null,
+                marketPriceUpdatedAt: d.currentPrice !== null ? new Date() : null,
+                marketPriceSource: d.currentPrice !== null ? "Manual" : null,
+              }
+            : {}),
           notes: d.notes,
           updatedAt: new Date(),
         })
@@ -138,6 +151,8 @@ export async function saveHolding(input: unknown) {
         isin: d.isin,
         sector: d.sector,
         currentPrice: d.currentPrice,
+        marketPriceUpdatedAt: d.currentPrice !== null ? new Date() : null,
+        marketPriceSource: d.currentPrice !== null ? "Manual" : null,
         notes: d.notes,
       })
       .returning();
@@ -163,9 +178,25 @@ export async function saveHolding(input: unknown) {
 export async function updateCurrentPrice(input: unknown) {
   return guard(async (u) => {
     const d = z.object({ holdingId: id, currentPrice: optPrice }).parse(input);
+    if (d.currentPrice === null) {
+      // Clearing the price: P&L for this holding becomes unavailable again (never faked as zero).
+      await db
+        .update(shareHoldings)
+        .set({
+          currentPrice: null, previousClose: null, dayChange: null, dayChangePct: null,
+          marketPriceUpdatedAt: null, marketPriceSource: null, updatedAt: new Date(),
+        })
+        .where(and(eq(shareHoldings.id, d.holdingId), eq(shareHoldings.userId, u.id)));
+      return;
+    }
     await db
       .update(shareHoldings)
-      .set({ currentPrice: d.currentPrice, updatedAt: new Date() })
+      .set({
+        currentPrice: d.currentPrice,
+        previousClose: null, dayChange: null, dayChangePct: null,
+        marketPriceUpdatedAt: new Date(), marketPriceSource: "Manual",
+        updatedAt: new Date(),
+      })
       .where(and(eq(shareHoldings.id, d.holdingId), eq(shareHoldings.userId, u.id)));
   });
 }
@@ -319,6 +350,8 @@ export async function confirmStatementImport(input: unknown) {
               isin: row.isin,
               sector: row.sector,
               currentPrice: row.currentPrice,
+              marketPriceUpdatedAt: row.currentPrice !== null ? new Date() : null,
+              marketPriceSource: row.currentPrice !== null ? "Broker statement" : null,
               brokerReportedPnl: row.brokerReportedPnl,
               notes: `Imported from ${d.detectedBroker}`,
             })
@@ -329,7 +362,7 @@ export async function confirmStatementImport(input: unknown) {
           await tx
             .update(shareHoldings)
             .set({
-              ...(row.currentPrice !== null ? { currentPrice: row.currentPrice } : {}),
+              ...(row.currentPrice !== null ? { currentPrice: row.currentPrice, marketPriceUpdatedAt: new Date(), marketPriceSource: "Broker statement" } : {}),
               ...(row.brokerReportedPnl !== null ? { brokerReportedPnl: row.brokerReportedPnl } : {}),
               updatedAt: new Date(),
             })
@@ -402,6 +435,8 @@ export async function importHoldingsCsv(input: unknown) {
             symbol: row.symbol,
             companyName: row.companyName,
             currentPrice: row.currentPrice,
+            marketPriceUpdatedAt: row.currentPrice !== null ? new Date() : null,
+            marketPriceSource: row.currentPrice !== null ? "Broker statement" : null,
             notes: "Imported from CSV",
           })
           .returning({ id: shareHoldings.id });
@@ -433,6 +468,13 @@ export async function refreshMarketPrices() {
       .from(shareHoldings)
       .where(eq(shareHoldings.userId, u.id));
     if (holdings.length === 0) return { updated: 0, failed: 0, message: null as string | null };
+    if (!getQuoteProvider()) {
+      return {
+        updated: 0,
+        failed: holdings.length,
+        message: `${getMarketDataStatus().message} Enter prices manually on each holding instead.`,
+      };
+    }
 
     const symbols = [...new Set(holdings.map((holding) => holding.symbol))];
     const cached = await db.select().from(marketQuotes).where(inArray(marketQuotes.symbol, symbols));

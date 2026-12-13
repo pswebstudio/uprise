@@ -31,6 +31,13 @@ export const profiles = pgTable("profiles", {
   fullName: text("full_name").notNull(),
   avatarUrl: text("avatar_url"),
   timezone: text("timezone").notNull().default("UTC"),
+  authProvider: text("auth_provider").notNull().default("password"), // password | google
+  googleSub: text("google_sub").unique(),
+  pinHash: text("pin_hash"),
+  pinEnabled: boolean("pin_enabled").notNull().default(false),
+  totpSecretEnc: text("totp_secret_enc"),
+  totpEnabled: boolean("totp_enabled").notNull().default(false),
+  totpBackupHashes: text("totp_backup_hashes").array().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
@@ -42,6 +49,8 @@ export const sessions = pgTable(
     userId: userRef(),
     tokenHash: text("token_hash").notNull().unique(),
     expiresAt: ts("expires_at").notNull(),
+    authLevel: text("auth_level").notNull().default("full"), // full | preauth (awaiting 2FA)
+    pinVerified: boolean("pin_verified").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
@@ -602,6 +611,76 @@ export const portfolioSnapshots = pgTable(
   (t) => [
     unique("portfolio_snapshots_user_date_uq").on(t.userId, t.snapshotDate),
     index("portfolio_snapshots_user_date_idx").on(t.userId, t.snapshotDate),
+  ],
+);
+
+/* ───────── Mutual funds ───────── */
+
+export const mutualFundHoldings = pgTable(
+  "mutual_fund_holdings",
+  {
+    id: pk(),
+    userId: userRef(),
+    schemeName: text("scheme_name").notNull(),
+    fundHouse: text("fund_house"),
+    category: text("category").notNull().default("Equity"), // Equity | Debt | Hybrid | Index | ELSS | Other
+    currentNav: doublePrecision("current_nav"),
+    navUpdatedAt: ts("nav_updated_at"),
+    navSource: text("nav_source"), // Manual | Broker statement
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("mf_holdings_user_scheme_uq").on(t.userId, t.schemeName),
+    index("mf_holdings_user_idx").on(t.userId),
+  ],
+);
+
+export const mutualFundTransactions = pgTable(
+  "mutual_fund_transactions",
+  {
+    id: pk(),
+    userId: userRef(),
+    holdingId: uuid("holding_id")
+      .notNull()
+      .references(() => mutualFundHoldings.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // buy | sell | dividend
+    units: doublePrecision("units").notNull(),
+    nav: doublePrecision("nav").notNull(),
+    tradeDate: date("trade_date", { mode: "string" }).notNull(),
+    dedupeHash: text("dedupe_hash"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("mf_tx_user_idx").on(t.userId),
+    index("mf_tx_holding_idx").on(t.holdingId),
+    index("mf_tx_dedupe_idx").on(t.userId, t.dedupeHash),
+    check("mf_tx_type_chk", sql`${t.type} in ('buy','sell','dividend')`),
+    check("mf_tx_units_chk", sql`${t.units} > 0`),
+    check("mf_tx_nav_chk", sql`${t.nav} >= 0`),
+  ],
+);
+
+/* ───────── Net-worth snapshots (one row per user per day) ───────── */
+
+export const netWorthSnapshots = pgTable(
+  "net_worth_snapshots",
+  {
+    id: pk(),
+    userId: userRef(),
+    snapshotDate: date("snapshot_date", { mode: "string" }).notNull(),
+    sharesValue: doublePrecision("shares_value"),
+    mfValue: doublePrecision("mf_value"),
+    cashSaved: doublePrecision("cash_saved").notNull().default(0),
+    total: doublePrecision("total").notNull(),
+    complete: boolean("complete").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("net_worth_user_date_uq").on(t.userId, t.snapshotDate),
+    index("net_worth_user_date_idx").on(t.userId, t.snapshotDate),
   ],
 );
 

@@ -4,7 +4,42 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Copy } from "lucide-react";
-import { forgotPassword, login, resetPassword, signup } from "@/actions/auth";
+import { forgotPassword, login, resetPassword, signup, verifyLoginTotp } from "@/actions/auth";
+
+export function GoogleButton({ label = "Continue with Google" }: { label?: string }) {
+  return (
+    <div>
+      <div className="my-4 flex items-center gap-3 text-[12px] font-medium text-muted" aria-hidden>
+        <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
+      </div>
+      <a href="/api/auth/google" className="btn w-full bg-surface">
+        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.9-3c-1 .7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4A7.2 7.2 0 0 1 5 12c0-.8.1-1.6.4-2.4V6.5H1.3a12 12 0 0 0 0 11l4.1-3.1z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l2.7-2.6A11.9 11.9 0 0 0 12 0 12 12 0 0 0 1.3 6.5l4.1 3.1c.9-2.8 3.5-4.9 6.6-4.9z"/></svg>
+        {label}
+      </a>
+    </div>
+  );
+}
+
+export function VerifyTotpForm() {
+  const { run, pending } = useRun();
+  const router = useRouter();
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const d = formToObject(e.currentTarget);
+        run(() => verifyLoginTotp(d), undefined, () => router.push("/dashboard"));
+      }}
+    >
+      <Field label="6-digit code (or a backup code)">
+        <input name="code" required autoComplete="one-time-code" inputMode="numeric" placeholder="123456" className="input text-center text-xl tracking-[0.3em]" />
+      </Field>
+      <Submit pending={pending} className="w-full">Verify and sign in</Submit>
+      <p className="text-center text-[13px] text-muted">Code not working? Wait for a fresh code, or use a backup code.</p>
+    </form>
+  );
+}
 import { Field, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
 
 export function LoginForm() {
@@ -16,8 +51,8 @@ export function LoginForm() {
       onSubmit={(e) => {
         e.preventDefault();
         const d = formToObject(e.currentTarget);
-        run(() => login(d), undefined, () => {
-          router.push("/dashboard");
+        run(() => login(d), undefined, (data) => {
+          router.push(data?.totpRequired ? "/verify-2fa" : "/dashboard");
         });
       }}
     >

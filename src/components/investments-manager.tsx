@@ -44,6 +44,7 @@ import { Card, EmptyState, Progress, Stat } from "@/components/ui";
 import { addDays, fmtDate } from "@/lib/dates";
 import { SUPPORTED_BROKERS, type ImportPreview } from "@/lib/investment-import";
 import type { BrokerAccount, HoldingSummary, PortfolioSummary } from "@/lib/investments";
+import type { MarketDataStatus } from "@/lib/market-data";
 
 type TxRow = {
   id: string;
@@ -145,6 +146,7 @@ export function InvestmentsManager({
   imports,
   snapshots,
   today,
+  marketStatus = { connected: false, providerName: "None configured", message: "Market API: Not Connected" },
 }: {
   portfolio: PortfolioSummary;
   transactions: TxRow[];
@@ -154,6 +156,7 @@ export function InvestmentsManager({
   imports: ImportRow[];
   snapshots: SnapshotRow[];
   today: string;
+  marketStatus?: MarketDataStatus;
 }) {
   const { run, pending } = useRun();
   const toast = useToast();
@@ -196,18 +199,18 @@ export function InvestmentsManager({
     const q = search.trim().toLowerCase();
     const list = portfolio.holdings.filter((h) => {
       if (!showClosed && h.quantityHeld <= 0.0001) return false;
-      if (pnlFilter === "profit" && h.unrealizedPnl <= 0) return false;
-      if (pnlFilter === "loss" && h.unrealizedPnl >= 0) return false;
+      if (pnlFilter === "profit" && (h.unrealizedPnl === null || h.unrealizedPnl <= 0)) return false;
+      if (pnlFilter === "loss" && (h.unrealizedPnl === null || h.unrealizedPnl >= 0)) return false;
       if (brokerFilter !== "all" && (h.brokerAccountId ?? "manual") !== brokerFilter) return false;
       if (q && !`${h.symbol} ${h.companyName} ${h.sector} ${h.isin ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
     return [...list].sort((a, b) => {
-      if (sortBy === "pnl") return b.unrealizedPnl - a.unrealizedPnl;
-      if (sortBy === "return") return b.unrealizedPnlPct - a.unrealizedPnlPct;
+      if (sortBy === "pnl") return (b.unrealizedPnl ?? -Infinity) - (a.unrealizedPnl ?? -Infinity);
+      if (sortBy === "return") return (b.unrealizedPnlPct ?? -Infinity) - (a.unrealizedPnlPct ?? -Infinity);
       if (sortBy === "invested") return b.investedAmount - a.investedAmount;
       if (sortBy === "name") return a.companyName.localeCompare(b.companyName);
-      return b.currentValue - a.currentValue;
+      return (b.currentValue ?? -1) - (a.currentValue ?? -1);
     });
   }, [portfolio.holdings, showClosed, pnlFilter, search, brokerFilter, sortBy]);
 
@@ -283,13 +286,17 @@ export function InvestmentsManager({
     return Array.from(map.entries()).map(([label, items]) => ({ label, items }));
   }, [filteredHoldings, groupBy]);
 
-  const bestPerformers = useMemo(
-    () => [...portfolio.holdings].sort((a, b) => b.unrealizedPnlPct - a.unrealizedPnlPct).slice(0, 5),
+  const pricedHoldings = useMemo(
+    () => portfolio.holdings.filter((h) => h.quantityHeld > 0.0001 && h.unrealizedPnlPct !== null),
     [portfolio.holdings],
   );
+  const bestPerformers = useMemo(
+    () => [...pricedHoldings].sort((a, b) => (b.unrealizedPnlPct ?? 0) - (a.unrealizedPnlPct ?? 0)).slice(0, 5),
+    [pricedHoldings],
+  );
   const worstPerformers = useMemo(
-    () => [...portfolio.holdings].sort((a, b) => a.unrealizedPnlPct - b.unrealizedPnlPct).slice(0, 5),
-    [portfolio.holdings],
+    () => [...pricedHoldings].sort((a, b) => (a.unrealizedPnlPct ?? 0) - (b.unrealizedPnlPct ?? 0)).slice(0, 5),
+    [pricedHoldings],
   );
 
   const handleFilePreview = async (file: File) => {
@@ -303,12 +310,12 @@ export function InvestmentsManager({
         method: "POST",
         body: fd,
       });
-      const result = (await response.json()) as {
+      const result = (await response.json().catch(() => null)) as {
         data?: ImportPreview & { duplicateCount: number };
         error?: string;
-      };
-      if (!response.ok) {
-        toast("error", result.error ?? "Failed to upload statement file.");
+      } | null;
+      if (!response.ok || !result) {
+        toast("error", result?.error ?? (response.status === 401 ? "Your session has expired. Please sign in again." : `Upload failed (${response.status}). Please try a smaller CSV/XLSX file.`));
         return;
       }
       if (result.data) {
@@ -349,11 +356,11 @@ export function InvestmentsManager({
           Broker: h.brokerName,
           Quantity: h.quantityHeld,
           AvgBuyPrice: h.avgBuyPrice,
-          CurrentPrice: h.currentPrice,
+          CurrentPrice: h.currentPrice ?? "",
           Invested: h.investedAmount,
-          CurrentValue: h.currentValue,
-          UnrealizedPnL: h.unrealizedPnl,
-          ReturnPct: h.unrealizedPnlPct,
+          CurrentValue: h.currentValue ?? "",
+          UnrealizedPnL: h.unrealizedPnl ?? "",
+          ReturnPct: h.unrealizedPnlPct ?? "",
           RealizedPnL: h.realizedPnl,
           Dividends: h.dividendsReceived,
           AllocationPct: h.allocationPct,
@@ -397,7 +404,7 @@ export function InvestmentsManager({
   };
 
   const TABS: { key: TabKey; label: string }[] = [
-    { key: "holdings", label: `Holdings${activeHoldingsCount ? ` (${activeHoldingsCount})` : ""}` },
+    { key: "holdings", label: `Shares${activeHoldingsCount ? ` (${activeHoldingsCount})` : ""}` },
     { key: "transactions", label: "Activity" },
     { key: "analytics", label: "Insights" },
     { key: "watchlist", label: `Watchlist${watchlist.length ? ` (${watchlist.length})` : ""}` },
@@ -407,23 +414,40 @@ export function InvestmentsManager({
 
   return (
     <div className="space-y-6">
+      {/* Market-data status — never imply a live feed that isn't connected. */}
+      <div className={`flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-3 text-[13px] font-medium ${marketStatus.connected ? "border-accent/40 bg-accent-soft text-accent" : "border-warn/40 bg-warn/10 text-warn"}`} role="status">
+        <span className={`size-2 rounded-full ${marketStatus.connected ? "bg-accent" : "bg-warn"}`} aria-hidden />
+        <span>{marketStatus.message}</span>
+        {!marketStatus.connected && <span className="text-muted">Tap a share’s price below to enter it manually.</span>}
+      </div>
       {/* Portfolio hero — one big number, three supporting facts. Details live in Insights. */}
       <section className="card overflow-hidden !border-transparent bg-gradient-to-br from-accent to-[#008f6a] text-white shadow-[0_16px_36px_-16px_rgba(0,179,134,.55)]">
         <div className="p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-white/75">Current value · {activeHoldingsCount} shares</p>
-              <p className="mt-1 text-[34px] font-bold leading-none tabular-nums tracking-tight sm:text-[42px]">₹{money(portfolio.totalCurrentValue)}</p>
-              <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold tabular-nums">
-                {portfolio.totalUnrealizedPnl >= 0 ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
-                {signedMoney(portfolio.totalUnrealizedPnl)} ({portfolio.totalPnlPct >= 0 ? "+" : ""}{portfolio.totalPnlPct.toFixed(2)}%) notional
+              <p className="text-[13px] font-semibold uppercase tracking-wider text-white/75">
+                Current value{portfolio.pricedCount > 0 && portfolio.unpricedCount > 0 ? ` · ${portfolio.pricedCount} of ${activeHoldingsCount} priced` : ` · ${activeHoldingsCount} shares`}
               </p>
+              <p className="mt-1 text-[34px] font-bold leading-none tabular-nums tracking-tight sm:text-[42px]">
+                {portfolio.pricedCount > 0 ? `₹${money(portfolio.totalCurrentValue)}` : "—"}
+              </p>
+              {portfolio.pricedCount > 0 ? (
+                <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold tabular-nums">
+                  {portfolio.totalUnrealizedPnl >= 0 ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
+                  {signedMoney(portfolio.totalUnrealizedPnl)} ({portfolio.totalPnlPct >= 0 ? "+" : ""}{portfolio.totalPnlPct.toFixed(2)}%) notional
+                </p>
+              ) : (
+                <p className="mt-2.5 inline-flex rounded-full bg-white/20 px-3 py-1 text-sm font-bold">Add prices to see profit/loss</p>
+              )}
+              {portfolio.unpricedCount > 0 && (
+                <p className="mt-2 text-[13px] text-white/85">{portfolio.unpricedCount} share{portfolio.unpricedCount === 1 ? "" : "s"} without a price — excluded from value &amp; P&amp;L, never estimated.</p>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn !border-transparent bg-white !text-[#007a5b] shadow-none hover:!bg-white/90" onClick={() => setHoldingModal({ open: true })}>
                 <Plus size={15} /> Add share
               </button>
-              {portfolio.holdings.length > 0 && (
+              {portfolio.holdings.length > 0 && marketStatus.connected && (
                 <button
                   type="button" disabled={pending}
                   className="btn !border-white/40 bg-transparent !text-white shadow-none hover:!bg-white/10"
@@ -440,10 +464,10 @@ export function InvestmentsManager({
           </div>
           <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/25 pt-4 sm:grid-cols-4">
             {[
-              { label: "Invested", value: `₹${money(portfolio.totalInvested)}` },
-              { label: "Total P&L (incl. realised)", value: signedMoney(portfolio.totalPnl) },
-              { label: "Today's P&L", value: signedMoney(portfolio.todayPnl) },
-              { label: "XIRR", value: portfolio.xirrPct !== null ? `${portfolio.xirrPct}% p.a.` : "—" },
+              { label: "You paid", value: `₹${money(portfolio.totalInvested)}` },
+              { label: "Profit/Loss total", value: portfolio.pricedCount > 0 ? signedMoney(portfolio.totalPnl) : "—" },
+              { label: "Today profit/loss", value: portfolio.holdings.some((h) => h.todayPnl !== null) ? signedMoney(portfolio.todayPnl) : "—" },
+              { label: "Return per year", value: portfolio.xirrPct !== null ? `${portfolio.xirrPct}%` : "—" },
             ].map((s) => (
               <div key={s.label}>
                 <p className="text-[11.5px] font-semibold uppercase tracking-wider text-white/70">{s.label}</p>
@@ -453,64 +477,6 @@ export function InvestmentsManager({
           </div>
         </div>
       </section>
-
-      {/* Recent Performance */}
-      <Card
-        title="Recent performance"
-        action={
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { k: "today", l: "Today" },
-                { k: "7d", l: "7D" },
-                { k: "30d", l: "30D" },
-                { k: "90d", l: "90D" },
-                { k: "custom", l: "Custom" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.k}
-                type="button"
-                onClick={() => setPerfRange(opt.k)}
-                className={`rounded-[7px] px-2.5 py-1 text-[12px] font-medium transition ${
-                  perfRange === opt.k ? "bg-accent-soft text-accent" : "bg-surface2 text-muted hover:text-fg"
-                }`}
-              >
-                {opt.l}
-              </button>
-            ))}
-          </div>
-        }
-      >
-        {perfRange === "custom" && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-[12px]">
-            <input type="date" value={perfFrom} onChange={(e) => setPerfFrom(e.target.value)} className="input h-8 w-36 py-1" />
-            <span className="text-muted">to</span>
-            <input type="date" value={perfTo} onChange={(e) => setPerfTo(e.target.value)} className="input h-8 w-36 py-1" />
-          </div>
-        )}
-        {!recentPerf.available ? (
-          <p className="text-[13px] text-muted">{recentPerf.reason}</p>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-[240px_1fr]">
-            <div className="flex flex-col justify-center">
-              <p className="text-[11.5px] text-muted">
-                {recentPerf.fromDate === recentPerf.toDate ? "Today's change" : `${fmtDate(recentPerf.fromDate)} – ${fmtDate(recentPerf.toDate)}`}
-              </p>
-              <p className={`mt-1 text-2xl font-semibold tabular-nums ${recentPerf.amount >= 0 ? "text-accent" : "text-danger"}`}>
-                {signedMoney(recentPerf.amount)}
-              </p>
-              <p className={`text-[12.5px] font-medium tabular-nums ${recentPerf.pct >= 0 ? "text-accent" : "text-danger"}`}>
-                {recentPerf.pct >= 0 ? "+" : ""}
-                {recentPerf.pct.toFixed(2)}%
-              </p>
-            </div>
-            {recentPerf.chart.length >= 2 && (
-              <TrendArea data={recentPerf.chart} series={[{ key: "value", name: "Portfolio value" }]} height={150} />
-            )}
-          </div>
-        )}
-      </Card>
 
       {/* Tabs — pill rail, scrolls sideways on mobile */}
       <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:px-0">
@@ -614,10 +580,16 @@ export function InvestmentsManager({
                             <span className="block text-[12.5px] text-muted tabular-nums">{h.quantityHeld} sh · avg ₹{money(h.avgBuyPrice)}</span>
                           </span>
                           <span className="shrink-0 text-right">
-                            <span className="block font-bold tabular-nums">₹{money(h.currentValue)}</span>
-                            <span className={`block text-[12.5px] font-semibold tabular-nums ${h.unrealizedPnl >= 0 ? "pnl-up" : "pnl-down"}`}>
-                              {signedMoney(h.unrealizedPnl)} ({h.unrealizedPnlPct >= 0 ? "+" : ""}{h.unrealizedPnlPct.toFixed(1)}%)
-                            </span>
+                            {h.currentValue !== null && h.unrealizedPnl !== null && h.unrealizedPnlPct !== null ? (
+                              <>
+                                <span className="block font-bold tabular-nums">₹{money(h.currentValue)}</span>
+                                <span className={`block text-[12.5px] font-semibold tabular-nums ${h.unrealizedPnl >= 0 ? "pnl-up" : "pnl-down"}`}>
+                                  {signedMoney(h.unrealizedPnl)} ({h.unrealizedPnlPct >= 0 ? "+" : ""}{h.unrealizedPnlPct.toFixed(1)}%)
+                                </span>
+                              </>
+                            ) : (
+                              <span className="block text-[12.5px] font-semibold text-warn">No price — tap to add</span>
+                            )}
                           </span>
                         </button>
                       </li>
@@ -628,20 +600,20 @@ export function InvestmentsManager({
                       <thead>
                         <tr className="border-b border-line text-[11px] uppercase tracking-wide text-muted">
                           <th className="pb-2.5 font-medium">Share</th>
-                          <th className="pb-2.5 text-right font-medium">Qty</th>
-                          <th className="pb-2.5 text-right font-medium">Avg Cost</th>
-                          <th className="pb-2.5 text-right font-medium">CMP</th>
-                          <th className="pb-2.5 text-right font-medium">Invested</th>
-                          <th className="pb-2.5 text-right font-medium">Value</th>
-                          <th className="pb-2.5 text-right font-medium">P&amp;L</th>
-                          <th className="pb-2.5 text-right font-medium">Alloc</th>
+                          <th className="pb-2.5 text-right font-medium" title="How many shares you own">Qty (no. of shares)</th>
+                          <th className="pb-2.5 text-right font-medium" title="Average price you paid per share">Buy price (avg)</th>
+                          <th className="pb-2.5 text-right font-medium" title="Latest price — tap to enter it">Price today</th>
+                          <th className="pb-2.5 text-right font-medium" title="Total money you paid">You paid</th>
+                          <th className="pb-2.5 text-right font-medium" title="Shares × price today">Worth today</th>
+                          <th className="pb-2.5 text-right font-medium" title="Worth today minus what you paid">Profit/Loss</th>
+                          <th className="pb-2.5 text-right font-medium" title="Share of your total portfolio value">% of total</th>
                           <th className="pb-2.5 text-right font-medium">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
                         {grp.items.map((h) => {
                           const editingPrice = priceEdit?.id === h.id;
-                          const gain = h.unrealizedPnl >= 0;
+                          const gain = (h.unrealizedPnl ?? 0) >= 0;
                           return (
                             <tr key={h.id} className="hover:bg-surface2/40">
                               <td className="py-3 pr-3">
@@ -689,33 +661,46 @@ export function InvestmentsManager({
                                     <button type="submit" disabled={pending} className="btn btn-primary btn-sm h-7 px-2 text-[11px]">
                                       Save
                                     </button>
+                                    <button type="button" className="btn btn-ghost btn-sm h-7 px-2 text-[11px]" onClick={() => setPriceEdit(null)}>
+                                      Cancel
+                                    </button>
                                   </form>
                                 ) : (
                                   <button
                                     type="button"
-                                    onClick={() => setPriceEdit({ id: h.id, value: h.hasMarketPrice ? String(h.currentPrice) : "" })}
+                                    onClick={() => setPriceEdit({ id: h.id, value: h.currentPrice !== null ? String(h.currentPrice) : "" })}
                                     className="inline-flex flex-col items-end rounded px-1.5 py-0.5 hover:bg-surface2"
-                                    title={h.marketPriceUpdatedAt ? `Updated ${new Date(h.marketPriceUpdatedAt).toLocaleString()}` : "Click to set price"}
+                                    title={h.marketPriceUpdatedAt ? `Updated ${new Date(h.marketPriceUpdatedAt).toLocaleString("en-IN")}${h.marketPriceSource ? ` · ${h.marketPriceSource}` : ""}` : "Click to set price"}
                                   >
-                                    <span>₹{money(h.currentPrice)}</span>
-                                    <span className="text-[10px] text-muted">
-                                      {h.hasMarketPrice
-                                        ? h.marketPriceUpdatedAt
-                                          ? fmtDate(h.marketPriceUpdatedAt.slice(0, 10))
-                                          : "manual"
-                                        : "cost"}
-                                    </span>
+                                    {h.currentPrice !== null ? (
+                                      <>
+                                        <span>₹{money(h.currentPrice)}</span>
+                                        <span className="text-[10px] text-muted">
+                                          {h.marketPriceUpdatedAt
+                                            ? `${new Date(h.marketPriceUpdatedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${h.marketPriceSource ? ` · ${h.marketPriceSource}` : ""}`
+                                            : "manual"}
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <span className="font-semibold text-warn">Add price</span>
+                                    )}
                                   </button>
                                 )}
                               </td>
                               <td className="py-3 text-right tabular-nums">₹{money(h.investedAmount)}</td>
-                              <td className="py-3 text-right font-medium tabular-nums">₹{money(h.currentValue)}</td>
+                              <td className="py-3 text-right font-medium tabular-nums">{h.currentValue !== null ? `₹${money(h.currentValue)}` : "—"}</td>
                               <td className={`py-3 text-right font-medium tabular-nums ${gain ? "text-accent" : "text-danger"}`}>
-                                <div>{signedMoney(h.unrealizedPnl)}</div>
-                                <div className="text-[11px]">
-                                  {h.unrealizedPnlPct >= 0 ? "+" : ""}
-                                  {h.unrealizedPnlPct.toFixed(2)}%
-                                </div>
+                                {h.unrealizedPnl !== null && h.unrealizedPnlPct !== null ? (
+                                  <>
+                                    <div>{signedMoney(h.unrealizedPnl)}</div>
+                                    <div className="text-[11px]">
+                                      {h.unrealizedPnlPct >= 0 ? "+" : ""}
+                                      {h.unrealizedPnlPct.toFixed(2)}%
+                                    </div>
+                                  </>
+                                ) : (
+                                  <span className="text-muted">—</span>
+                                )}
                               </td>
                               <td className="py-3 text-right tabular-nums text-muted">{h.allocationPct}%</td>
                               <td className="py-3 pl-3 text-right">
@@ -830,6 +815,64 @@ export function InvestmentsManager({
       {/* TAB 3: ANALYTICS & BROKERS */}
       {tab === "analytics" && (
         <div className="space-y-6">
+      {/* Recent Performance */}
+      <Card
+        title="Recent performance"
+        action={
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { k: "today", l: "Today" },
+                { k: "7d", l: "7D" },
+                { k: "30d", l: "30D" },
+                { k: "90d", l: "90D" },
+                { k: "custom", l: "Custom" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.k}
+                type="button"
+                onClick={() => setPerfRange(opt.k)}
+                className={`rounded-[7px] px-2.5 py-1 text-[12px] font-medium transition ${
+                  perfRange === opt.k ? "bg-accent-soft text-accent" : "bg-surface2 text-muted hover:text-fg"
+                }`}
+              >
+                {opt.l}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        {perfRange === "custom" && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-[12px]">
+            <input type="date" value={perfFrom} onChange={(e) => setPerfFrom(e.target.value)} className="input h-8 w-36 py-1" />
+            <span className="text-muted">to</span>
+            <input type="date" value={perfTo} onChange={(e) => setPerfTo(e.target.value)} className="input h-8 w-36 py-1" />
+          </div>
+        )}
+        {!recentPerf.available ? (
+          <p className="text-[13px] text-muted">{recentPerf.reason}</p>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-[240px_1fr]">
+            <div className="flex flex-col justify-center">
+              <p className="text-[11.5px] text-muted">
+                {recentPerf.fromDate === recentPerf.toDate ? "Today's change" : `${fmtDate(recentPerf.fromDate)} – ${fmtDate(recentPerf.toDate)}`}
+              </p>
+              <p className={`mt-1 text-2xl font-semibold tabular-nums ${recentPerf.amount >= 0 ? "text-accent" : "text-danger"}`}>
+                {signedMoney(recentPerf.amount)}
+              </p>
+              <p className={`text-[12.5px] font-medium tabular-nums ${recentPerf.pct >= 0 ? "text-accent" : "text-danger"}`}>
+                {recentPerf.pct >= 0 ? "+" : ""}
+                {recentPerf.pct.toFixed(2)}%
+              </p>
+            </div>
+            {recentPerf.chart.length >= 2 && (
+              <TrendArea data={recentPerf.chart} series={[{ key: "value", name: "Portfolio value" }]} height={150} />
+            )}
+          </div>
+        )}
+      </Card>
+
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Bought (lifetime)" value={`₹${money(portfolio.lifetimeBuyAmount)}`} sub="All BUY trades, incl. sold" icon={ArrowUpRight} />
             <Stat label="Sold (lifetime)" value={`₹${money(portfolio.lifetimeSellAmount)}`} sub="Proceeds from SELL trades" icon={ArrowDownLeft} />
@@ -932,15 +975,15 @@ export function InvestmentsManager({
           <div className="grid gap-6 md:grid-cols-2">
             <Card title="Best performing stocks">
               {bestPerformers.length === 0 ? (
-                <p className="text-[13px] text-muted">No holdings yet.</p>
+                <p className="text-[13px] text-muted">No priced holdings yet — add a price to any share to rank performance.</p>
               ) : (
                 <ul className="space-y-2 text-[13px]">
                   {bestPerformers.map((h) => (
                     <li key={h.id} className="flex justify-between">
                       <span className="font-medium">{h.symbol}</span>
                       <span className="tabular-nums text-accent">
-                        {signedMoney(h.unrealizedPnl)} ({h.unrealizedPnlPct >= 0 ? "+" : ""}
-                        {h.unrealizedPnlPct.toFixed(2)}%)
+                        {signedMoney(h.unrealizedPnl ?? 0)} ({(h.unrealizedPnlPct ?? 0) >= 0 ? "+" : ""}
+                        {(h.unrealizedPnlPct ?? 0).toFixed(2)}%)
                       </span>
                     </li>
                   ))}
@@ -949,15 +992,15 @@ export function InvestmentsManager({
             </Card>
             <Card title="Worst performing stocks">
               {worstPerformers.length === 0 ? (
-                <p className="text-[13px] text-muted">No holdings yet.</p>
+                <p className="text-[13px] text-muted">No priced holdings yet — add a price to any share to rank performance.</p>
               ) : (
                 <ul className="space-y-2 text-[13px]">
                   {worstPerformers.map((h) => (
                     <li key={h.id} className="flex justify-between">
                       <span className="font-medium">{h.symbol}</span>
-                      <span className={`tabular-nums ${h.unrealizedPnl >= 0 ? "text-accent" : "text-danger"}`}>
-                        {signedMoney(h.unrealizedPnl)} ({h.unrealizedPnlPct >= 0 ? "+" : ""}
-                        {h.unrealizedPnlPct.toFixed(2)}%)
+                      <span className={`tabular-nums ${(h.unrealizedPnl ?? 0) >= 0 ? "text-accent" : "text-danger"}`}>
+                        {signedMoney(h.unrealizedPnl ?? 0)} ({(h.unrealizedPnlPct ?? 0) >= 0 ? "+" : ""}
+                        {(h.unrealizedPnlPct ?? 0).toFixed(2)}%)
                       </span>
                     </li>
                   ))}
@@ -1109,7 +1152,7 @@ export function InvestmentsManager({
                   </Field>
                 </div>
 
-                <Field label="Upload statement file">
+                <Field label="Upload statement file" hint="CSV or Excel (.xlsx) from Zerodha, Groww, Upstox, Angel One, Dhan, etc. Needs columns like Symbol/Company, Quantity and Avg Buy Price. Max 5 MB.">
                   <input
                     type="file"
                     accept=".csv,.xlsx,.xls,.xlsm,.txt,.json"
@@ -1199,10 +1242,10 @@ export function InvestmentsManager({
                         Company: h.companyName,
                         Qty: h.quantityHeld,
                         AvgCost: h.avgBuyPrice,
-                        CMP: h.currentPrice,
+                        CMP: h.currentPrice ?? "",
                         Invested: h.investedAmount,
-                        Value: h.currentValue,
-                        UnrealizedPnL: h.unrealizedPnl,
+                        Value: h.currentValue ?? "",
+                        UnrealizedPnL: h.unrealizedPnl ?? "",
                         RealizedPnL: h.realizedPnl,
                       })),
                     )
@@ -1339,8 +1382,15 @@ export function InvestmentsManager({
               </Field>
             </div>
           )}
-          <Field label="Current Market Price (₹)">
-            <input name="currentPrice" type="number" step="0.01" min="0" defaultValue={holdingModal.edit?.hasMarketPrice ? holdingModal.edit.currentPrice : ""} className="input" />
+          <Field
+            label="Current Price (₹) — manual"
+            hint={
+              holdingModal.edit?.marketPriceUpdatedAt
+                ? `Last updated ${new Date(holdingModal.edit.marketPriceUpdatedAt).toLocaleString("en-IN")}${holdingModal.edit.marketPriceSource ? ` · ${holdingModal.edit.marketPriceSource}` : ""}. Leave empty to clear the price (P&L will show as unavailable).`
+                : "No live feed is connected — enter the latest price you know. Leave empty if unknown."
+            }
+          >
+            <input name="currentPrice" type="number" step="0.01" min="0" defaultValue={holdingModal.edit?.currentPrice ?? ""} className="input" />
           </Field>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" className="btn btn-ghost" onClick={() => setHoldingModal({ open: false })}>
@@ -1434,9 +1484,13 @@ export function InvestmentsManager({
               </div>
               <div>
                 <p className="text-[11px] text-muted">Unrealised P&amp;L</p>
-                <p className={`font-semibold tabular-nums ${detailHolding.unrealizedPnl >= 0 ? "text-accent" : "text-danger"}`}>
-                  {signedMoney(detailHolding.unrealizedPnl)}
-                </p>
+                {detailHolding.unrealizedPnl !== null ? (
+                  <p className={`font-semibold tabular-nums ${detailHolding.unrealizedPnl >= 0 ? "text-accent" : "text-danger"}`}>
+                    {signedMoney(detailHolding.unrealizedPnl)}
+                  </p>
+                ) : (
+                  <p className="font-semibold text-warn">No price entered</p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] text-muted">Realised + Div</p>

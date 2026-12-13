@@ -64,10 +64,28 @@ function columnIndex(headers: string[], aliases: string[]): number {
   return -1;
 }
 
+/** Fuzzy fallback (e.g. "Buy Avg. Price", "Holding Quantity", "Instrument Name"). */
+function fuzzyColumnIndex(headers: string[], keywords: string[]): number {
+  const norm = headers.map(normalizeHeader);
+  for (const kw of keywords) {
+    const idx = norm.findIndex((h) => h.includes(kw));
+    if (idx >= 0) return idx;
+  }
+  return -1;
+}
+
+function pickColumn(headers: string[], aliases: string[], keywords: string[]): number {
+  const exact = columnIndex(headers, aliases);
+  return exact >= 0 ? exact : fuzzyColumnIndex(headers, keywords);
+}
+
 function cleanNumber(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  const cleaned = String(value ?? "")
-    .replace(/[₹$€£,\s]/g, "")
+  let raw = String(value ?? "").trim().replace(/[₹$€£\s]/g, "");
+  // European decimal comma (e.g. "612,35") vs thousands separators ("1,000" / "2,450.50").
+  if (/^-?\d+,\d{1,2}$/.test(raw)) raw = raw.replace(",", ".");
+  const cleaned = raw
+    .replace(/,/g, "")
     .replace(/^\((.+)\)$/, "-$1")
     .trim();
   if (!cleaned || cleaned === "-" || cleaned === "--" || cleaned.toLowerCase() === "na" || cleaned.toLowerCase() === "n/a") {
@@ -93,7 +111,7 @@ function parseDate(value: unknown): string | null {
     if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === d) return d;
   }
 
-  const dmyMatch = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  const dmyMatch = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?$/);
   if (dmyMatch) {
     const a = Number(dmyMatch[1]);
     const b = Number(dmyMatch[2]);
@@ -113,26 +131,30 @@ function normalizeSymbol(raw: string): string {
     .toUpperCase()
     .replace(/^(NSE|BSE|NASDAQ|NYSE):/i, "")
     .replace(/-(EQ|BE|BL|BZ)$/i, "")
-    .replace(/\s+/g, "");
+    .replace(/\s+/g, "")
+    .replace(/[^A-Z0-9.&_-]/g, "")
+    .slice(0, 30);
 }
 
 function detectBrokerFromText(text: string, headers: string[]): BrokerName {
   const hay = `${text.slice(0, 1500)} ${headers.join(" ")}`.toLowerCase();
-  if (hay.includes("zerodha") || hay.includes("kite") || (headers.includes("Instrument") && headers.includes("Avg. cost"))) return "Zerodha";
-  if (hay.includes("groww")) return "Groww";
-  if (hay.includes("upstox")) return "Upstox";
-  if (hay.includes("angel")) return "Angel One";
-  if (hay.includes("dhan")) return "Dhan";
-  if (hay.includes("icici")) return "ICICI Direct";
-  if (hay.includes("hdfc")) return "HDFC Securities";
-  if (hay.includes("kotak")) return "Kotak Securities";
-  if (hay.includes("5paisa")) return "5paisa";
-  if (hay.includes("fyers")) return "FYERS";
-  if (hay.includes("paytm")) return "Paytm Money";
-  if (hay.includes("motilal")) return "Motilal Oswal";
-  if (hay.includes("sharekhan")) return "Sharekhan";
-  if (hay.includes("sbi")) return "SBI Securities";
-  if (hay.includes("axis")) return "Axis Direct";
+  // Word-boundary-ish match so a symbol like SBIN doesn't falsely detect "SBI".
+  const has = (kw: string) => new RegExp(`(^|[^a-z0-9])${kw}([^a-z0-9]|$)`).test(hay);
+  if (has("zerodha") || has("kite") || (headers.includes("Instrument") && headers.includes("Avg. cost"))) return "Zerodha";
+  if (has("groww")) return "Groww";
+  if (has("upstox")) return "Upstox";
+  if (has("angel")) return "Angel One";
+  if (has("dhan")) return "Dhan";
+  if (has("icici")) return "ICICI Direct";
+  if (has("hdfc")) return "HDFC Securities";
+  if (has("kotak")) return "Kotak Securities";
+  if (has("5paisa")) return "5paisa";
+  if (has("fyers")) return "FYERS";
+  if (has("paytm")) return "Paytm Money";
+  if (has("motilal")) return "Motilal Oswal";
+  if (has("sharekhan")) return "Sharekhan";
+  if (has("sbi")) return "SBI Securities";
+  if (has("axis")) return "Axis Direct";
   return "Manual / Other";
 }
 
@@ -146,10 +168,10 @@ const EXCHANGE_ALIASES = ["exchange", "exch", "segment", "market"];
 const ISIN_ALIASES = ["isin", "isincode", "isinnumber"];
 const SECTOR_ALIASES = ["sector", "industry"];
 const TYPE_ALIASES = ["tradetype", "type", "transactiontype", "buysell", "side", "action"];
-const QUANTITY_ALIASES = ["quantity", "qty", "netqty", "totalqty", "availableqty", "holdingqty", "shares", "noofshares", "units", "balanceqty"];
+const QUANTITY_ALIASES = ["quantity", "qty", "netqty", "totalqty", "availableqty", "holdingqty", "holdingquantity", "shares", "noofshares", "units", "balanceqty", "balancequantity", "qtyheld", "quantityheld"];
 const AVG_PRICE_ALIASES = [
-  "averagebuyprice", "avgbuyprice", "averageprice", "avgprice", "buyprice", "buyavg",
-  "buyaverage", "avgcost", "averagecost", "avgcostprice", "costprice", "purchaseprice",
+  "averagebuyprice", "avgbuyprice", "buyaverageprice", "buyavgprice", "averageprice", "avgprice", "buyprice", "buyavg",
+  "buyaverage", "avgcost", "averagecost", "avgcostprice", "costprice", "purchaseprice", "purchaseavgprice", "averagecostprice",
   "tradeprice", "executionprice", "price", "rate",
 ];
 const INVESTED_ALIASES = ["investedamount", "investedvalue", "invested", "buyvalue", "totalcost", "costvalue", "purchasevalue"];
@@ -198,11 +220,22 @@ function parseDelimited(text: string, delimiter: string): string[][] {
   return rows;
 }
 
+function decodeTextBuffer(buffer: Buffer): string {
+  // Excel's plain "CSV" export is often UTF-16LE — plain utf8 decoding garbles every header.
+  if (buffer[0] === 0xff && buffer[1] === 0xfe) return buffer.toString("utf16le").replace(/^\uFEFF/, "");
+  if (buffer.length > 4 && buffer[1] === 0 && buffer[3] === 0 && (buffer[0] === 0x53 || buffer[0] === 0x49 || buffer[0] === 0x22 || buffer[0] === 0x3c)) {
+    return buffer.toString("utf16le").replace(/^\uFEFF/, "");
+  }
+  return buffer.toString("utf8").replace(/^\uFEFF/, "");
+}
+
 function extractRowsFromFile(fileName: string, buffer: Buffer): { matrix: unknown[][]; fileType: string; sheetName: string | null; rawText: string } {
   if (buffer.byteLength > MAX_BYTES) throw new Error("File must be smaller than 5 MB.");
   const ext = fileName.split(".").pop()?.toLowerCase() ?? "csv";
+  // A workbook saved/renamed as ".csv" starts with PK (zip) — parse it as a workbook.
+  const isZip = buffer[0] === 0x50 && buffer[1] === 0x4b;
 
-  if (ext === "xlsx" || ext === "xls" || ext === "xlsm") {
+  if (ext === "xlsx" || ext === "xls" || ext === "xlsm" || isZip) {
     const wb = XLSX.read(buffer, { type: "buffer" });
     // Prefer "Trade Level" sheet when present (e.g. Groww P&L statements)
     const preferred = wb.SheetNames.find((n) => n.toLowerCase().includes("trade level"));
@@ -212,7 +245,7 @@ function extractRowsFromFile(fileName: string, buffer: Buffer): { matrix: unknow
       const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: "" });
       const hasHeader = matrix.slice(0, 35).some((r) => {
         const strs = r.map((c) => String(c ?? ""));
-        return columnIndex(strs, SYMBOL_ALIASES) >= 0 && columnIndex(strs, QUANTITY_ALIASES) >= 0;
+        return pickColumn(strs, SYMBOL_ALIASES, ["symbol", "ticker", "instrument", "scrip"]) >= 0 && pickColumn(strs, QUANTITY_ALIASES, ["qty", "quantity", "shares"]) >= 0;
       });
       if (hasHeader) {
         return { matrix, fileType: ext.toUpperCase(), sheetName: name, rawText: name };
@@ -224,7 +257,7 @@ function extractRowsFromFile(fileName: string, buffer: Buffer): { matrix: unknow
     return { matrix, fileType: ext.toUpperCase(), sheetName: first, rawText: first };
   }
 
-  const rawText = buffer.toString("utf8").replace(/^\uFEFF/, "");
+  const rawText = decodeTextBuffer(buffer);
   if (ext === "json") {
     const parsed: unknown = JSON.parse(rawText);
     const arr = Array.isArray(parsed)
@@ -256,10 +289,13 @@ export function parseStatementBuffer(fileName: string, buffer: Buffer, brokerOve
 
   for (let i = 0; i < Math.min(matrix.length, 35); i += 1) {
     const rowStrs = matrix[i].map((c) => String(c ?? "").trim());
-    const si = columnIndex(rowStrs, SYMBOL_ALIASES);
-    const qi = columnIndex(rowStrs, QUANTITY_ALIASES);
-    const ai = columnIndex(rowStrs, AVG_PRICE_ALIASES);
-    const ii = columnIndex(rowStrs, INVESTED_ALIASES);
+    let si = pickColumn(rowStrs, SYMBOL_ALIASES, ["symbol", "ticker", "instrument", "scrip"]);
+    if (si < 0) si = pickColumn(rowStrs, COMPANY_ALIASES, ["company", "stockname"]); // company-name-only files
+    const qi = pickColumn(rowStrs, QUANTITY_ALIASES, ["quantity", "qty", "shares", "units"]);
+    let ai = pickColumn(rowStrs, AVG_PRICE_ALIASES, ["avgbuy", "averagebuy", "buyavg", "avgcost", "average", "avg", "buyprice", "purchaseprice", "cost", "price"]);
+    const ii = pickColumn(rowStrs, INVESTED_ALIASES, ["invested", "purchasevalue", "buyvalue", "totalcost"]);
+    // Never mistake a current/LTP price column for the buy price when an invested amount exists.
+    if (ai >= 0 && ii >= 0 && /current|ltp|last|market|close|cmp/i.test(rowStrs[ai] ?? "")) ai = -1;
     if (si >= 0 && qi >= 0 && (ai >= 0 || ii >= 0)) {
       headerIdx = i;
       headers = rowStrs;
@@ -272,7 +308,12 @@ export function parseStatementBuffer(fileName: string, buffer: Buffer, brokerOve
   }
 
   if (headerIdx < 0) {
-    throw new Error("Could not detect required columns (symbol/instrument, quantity, and price/invested amount).");
+    const near = matrix.slice(0, 35).map((r) => r.map((c) => String(c ?? "").trim()).filter(Boolean).join(" | ")).find((line) => /qty|quantity|shares/i.test(line) && /price|cost|avg/i.test(line)) ?? "";
+    throw new Error(
+      "Could not detect the required columns (share/symbol, quantity, and buy price) in this file. " +
+      "Your file needs headers like: Symbol, Quantity, Avg Price (or Company, Qty, Price)." +
+      (near ? ` Closest header row found: "${near.slice(0, 160)}".` : "")
+    );
   }
 
   // Dedicated Groww P&L adapter (Trade Level / Scrip Level paired Buy+Sell rows + Unrealised section)

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3, Bell, BookMarked, BookOpen, Calculator, CalendarCheck2, CalendarClock, CalendarDays,
-  Check, Compass, GitBranch, Home, Lightbulb, LogOut, Menu, Moon, Repeat, Search, Settings,
+  Check, Compass, GitBranch, Home, Lightbulb, LogOut, Menu, Moon, PieChart, Repeat, Search, Settings,
   ShieldBan, ShieldCheck, Sparkles, Sun, Target, Timer, TrendingUp, Trophy, Wallet, X,
   type LucideIcon,
 } from "lucide-react";
@@ -40,6 +40,7 @@ const MORE_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Money",
     items: [
+      { href: "/mutual-funds", label: "Mutual Funds", icon: PieChart },
       { href: "/financial-health", label: "Financial Health", icon: ShieldCheck },
       { href: "/what-if", label: "What-If", icon: Calculator },
     ],
@@ -142,6 +143,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
   const path = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [mode, setMode] = useState(theme);
   const [prevPath, setPrevPath] = useState(path);
   if (prevPath !== path) { setPrevPath(path); setMoreOpen(false); setQuery(""); }
@@ -201,11 +203,17 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
       <div className="px-4 pb-2">
         <div className="relative">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a section…" className="input !min-h-10 !rounded-full !py-2 pl-9 text-sm" aria-label="Search sections" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a page…" className="input !min-h-10 !rounded-full !py-2 pl-9 text-sm" aria-label="Search pages" />
         </div>
       </div>
-      <p className="px-5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted">All sections</p>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label="All sections">
+      <Link href="/settings" className={`mx-3 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${path.startsWith("/settings") ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
+        <Settings size={16} />Settings
+      </Link>
+      <button type="button" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll || Boolean(q)} className="mx-3 mb-1 flex items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-muted transition hover:bg-surface2 hover:text-fg">
+        <span>All other pages</span><span aria-hidden>{showAll || q ? "▴" : "▾"}</span>
+      </button>
+      {(showAll || q) && (
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label="All other pages">
         {(q ? [{ title: "", items: filteredMore }] : MORE_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => filteredMore.some((f) => f.href === n.href)) }))).filter((g) => g.items.length).map((group) => (
           <div key={group.title} className="pt-2">
             {group.title && <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted/70">{group.title}</p>}
@@ -222,8 +230,9 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
         <Link href="/settings" className={`mt-2 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium ${path.startsWith("/settings") ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
           <Settings size={16} />Settings
         </Link>
-        {q && filteredMore.length === 0 && <p className="px-3 py-3 text-sm text-muted">No section matches “{query}”.</p>}
+        {q && filteredMore.length === 0 && <p className="px-3 py-3 text-sm text-muted">No page matches “{query}”.</p>}
       </nav>
+      )}
       <div className="border-t border-line p-3">{userBox}</div>
     </div>
   );

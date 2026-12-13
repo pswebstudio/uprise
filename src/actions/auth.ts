@@ -6,7 +6,8 @@ import { z } from "zod";
 import { db } from "@/db";
 import { passwordResetTokens, profiles, sessions, userSettings } from "@/db/schema";
 import type { Res } from "@/lib/action";
-import { createSession, destroySession, hashPassword, randomToken, sha256, verifyPassword } from "@/lib/auth";
+import { createSession, destroySession, getSessionInfo, hashPassword, randomToken, sha256, verifyPassword } from "@/lib/auth";
+import { decryptSecret, matchBackupCode, verifyTotp } from "@/lib/security";
 import { isValidTz } from "@/lib/dates";
 import { seedSampleData } from "@/lib/seed";
 import { bool, str } from "@/lib/validators";
@@ -35,16 +36,50 @@ export async function signup(input: unknown): Promise<Res> {
   }
 }
 
-export async function login(input: unknown): Promise<Res> {
+export async function login(input: unknown): Promise<Res<{ totpRequired: boolean }>> {
   try {
     const d = z.object({ email, password: z.string().min(1, "Password is required") }).parse(input);
     const [p] = await db.select().from(profiles).where(eq(profiles.email, d.email)).limit(1);
     const valid = await verifyPassword(d.password, p?.passwordHash ?? "scrypt$00$00");
     if (!p || !valid) return { ok: false, error: "Invalid email or password." };
-    await createSession(p.id);
-    return { ok: true };
+    if (p.totpEnabled) {
+      // Short-lived preauth session — NOT a full login until the code is verified.
+      await createSession(p.id, { authLevel: "preauth", ttlMinutes: 5 });
+      return { ok: true, data: { totpRequired: true } };
+    }
+    await createSession(p.id, { pinVerified: false });
+    return { ok: true, data: { totpRequired: false } };
   } catch (e) {
     console.error("[login]", e);
+    return { ok: false, error: msg(e) };
+  }
+}
+
+/** Second step after password/Google: verify authenticator code or a backup code. */
+export async function verifyLoginTotp(input: unknown): Promise<Res> {
+  try {
+    const d = z.object({ code: z.string().trim().min(1, "Enter the 6-digit code").max(20) }).parse(input);
+    const info = await getSessionInfo();
+    if (!info || info.authLevel !== "preauth") return { ok: false, error: "Your verification session has expired. Please sign in again." };
+    const [p] = await db.select().from(profiles).where(eq(profiles.id, info.userId)).limit(1);
+    if (!p?.totpSecretEnc) return { ok: false, error: "Two-factor authentication is not set up on this account." };
+    const secret = decryptSecret(p.totpSecretEnc);
+    let ok = secret !== null && verifyTotp(secret, d.code);
+    if (!ok) {
+      const idx = matchBackupCode(d.code, p.totpBackupHashes ?? []);
+      if (idx >= 0) {
+        const hashes = [...(p.totpBackupHashes ?? [])];
+        hashes.splice(idx, 1);
+        await db.update(profiles).set({ totpBackupHashes: hashes, updatedAt: new Date() }).where(eq(profiles.id, p.id));
+        ok = true;
+      }
+    }
+    if (!ok) return { ok: false, error: "That code is not correct. Check your authenticator app and try again." };
+    await db.delete(sessions).where(eq(sessions.id, info.id));
+    await createSession(p.id, { pinVerified: false });
+    return { ok: true };
+  } catch (e) {
+    console.error("[verifyLoginTotp]", e);
     return { ok: false, error: msg(e) };
   }
 }

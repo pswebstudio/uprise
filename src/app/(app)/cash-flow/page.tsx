@@ -32,7 +32,7 @@ export default async function CashFlowPage() {
     <div>
       <PageHeader
         title="Daily Cash Flow"
-        subtitle="Track daily income and expenses, category budgets, burn rate, and cumulative net cash flow."
+        subtitle="Write down money coming in and going out. That's all — we add it up for you."
       />
       <CashFlowManager entries={entries} budgets={budgets} today={today} monthStart={monthStart} />
     </div>

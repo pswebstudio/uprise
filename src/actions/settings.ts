@@ -92,9 +92,18 @@ export async function clearData(input: unknown) {
 
 export async function deleteAccount(input: unknown) {
   return guard(async (u) => {
-    const d = z.object({ password: z.string().min(1, "Enter your password to confirm") }).parse(input);
+    const d = z.object({
+      password: z.string().optional().default(""),
+      confirm: z.string().optional().default(""),
+    }).parse(input);
     const [p] = await db.select().from(profiles).where(eq(profiles.id, u.id)).limit(1);
-    if (!p || !(await verifyPassword(d.password, p.passwordHash))) fail("Password is incorrect.");
+    if (!p) fail("Account not found.");
+    // Google-only accounts have no usable password — confirm by typing DELETE instead.
+    const byPassword = d.password.length > 0 && (await verifyPassword(d.password, p.passwordHash));
+    const byConfirm = d.confirm.trim().toUpperCase() === "DELETE";
+    if (!byPassword && !(p.authProvider === "google" && byConfirm)) {
+      fail(p.authProvider === "google" ? 'Type "DELETE" to confirm deletion.' : "Incorrect password.");
+    }
     await db.delete(profiles).where(eq(profiles.id, u.id));
     await destroySession();
   });

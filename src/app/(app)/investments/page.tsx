@@ -1,4 +1,6 @@
 import { asc, desc, eq } from "drizzle-orm";
+import Link from "next/link";
+import { PieChart } from "lucide-react";
 import { InvestmentsManager } from "@/components/investments-manager";
 import { PageHeader } from "@/components/ui";
 import { batchQueries, db } from "@/db";
@@ -14,6 +16,7 @@ import {
 import { requireUser } from "@/lib/auth";
 import { todayIn } from "@/lib/dates";
 import { summarizePortfolio } from "@/lib/investments";
+import { getMarketDataStatus } from "@/lib/market-data";
 
 export const metadata = { title: "Share Investments" };
 
@@ -38,8 +41,9 @@ export default async function InvestmentsPage() {
 
   const portfolio = summarizePortfolio(holdings, transactions, brokers, today);
 
-  // Record today's valuation snapshot for accurate historical performance tracking.
-  if (holdings.length > 0) {
+  // Record today's valuation snapshot only when every active holding is priced —
+  // a partial/zero value would corrupt historical performance.
+  if (portfolio.allPriced) {
     await db
       .insert(portfolioSnapshots)
       .values({
@@ -88,7 +92,12 @@ export default async function InvestmentsPage() {
     <div>
       <PageHeader
         title="Portfolio"
-        subtitle="Your shares, profit & loss and trades — all in one place."
+        subtitle="Shares you own. Add today's price to see your profit or loss."
+        actions={
+          <Link href="/mutual-funds" className="btn btn-ghost">
+            <PieChart size={15} /> Mutual Funds
+          </Link>
+        }
       />
       <InvestmentsManager
         portfolio={portfolio}
@@ -102,6 +111,7 @@ export default async function InvestmentsPage() {
         }))}
         snapshots={snapshots}
         today={today}
+        marketStatus={getMarketDataStatus()}
       />
     </div>
   );

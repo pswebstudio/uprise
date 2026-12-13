@@ -87,7 +87,7 @@ body {
   .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--fg) 28%, var(--line)); }
   .btn:active:not(:disabled) { transform: scale(.98); }
   .btn:disabled { opacity: .55; cursor: not-allowed; }
-  .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; box-shadow: 0 6px 16px -6px var(--accent); }
+  .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: transparent;  }
   .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 90%, white); border-color: transparent; }
   .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); box-shadow: none; }
   .btn-ghost:hover:not(:disabled) { background: var(--surface2); color: var(--fg); border-color: transparent; }

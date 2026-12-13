@@ -305,11 +305,12 @@ export function SettingsClient({ profile, s }: Props) {
             }}
           >
             <p className="text-[13.5px] font-medium text-danger">Delete account</p>
-            <p className="mb-3 text-[12px] text-muted">Permanently removes your account and every record. Enter your password to confirm.</p>
-            <div className="flex gap-2">
-              <input name="password" type="password" required className="input" placeholder="Password" autoComplete="current-password" />
+            <p className="mb-3 text-[12px] text-muted">Permanently removes your account and every record. Enter your password (Google accounts: type DELETE).</p>
+            <div className="flex flex-wrap gap-2">
+              <input name="password" type="password" className="input !w-44" placeholder="Password (if any)" autoComplete="current-password" />
+              <input name="confirm" className="input !w-36" placeholder='Type "DELETE"' aria-label="Type DELETE to confirm" />
               <button className="btn btn-danger" disabled={pending}>
-                <Trash2 size={14} /> Delete
+                <Trash2 size={14} /> Delete account
               </button>
             </div>
           </form>

@@ -16,21 +16,25 @@ export type HoldingSummary = {
   notes: string | null;
   quantityHeld: number;
   avgBuyPrice: number;
-  currentPrice: number;
+  /** Null when no manual/API price has been entered — never estimated. */
+  currentPrice: number | null;
   previousClose: number | null;
-  dayChange: number;
-  dayChangePct: number;
-  todayPnl: number;
+  dayChange: number | null;
+  dayChangePct: number | null;
+  todayPnl: number | null;
   hasMarketPrice: boolean;
   marketPriceUpdatedAt: string | null;
   marketPriceSource: string | null;
   investedAmount: number;
-  currentValue: number;
-  unrealizedPnl: number;
-  unrealizedPnlPct: number;
+  /** Null when unpriced. */
+  currentValue: number | null;
+  /** Null when unpriced. */
+  unrealizedPnl: number | null;
+  unrealizedPnlPct: number | null;
   realizedPnl: number;
   dividendsReceived: number;
-  totalPnl: number;
+  /** Null when unpriced (realised/dividend parts alone are shown via their own fields). */
+  totalPnl: number | null;
   allocationPct: number;
   brokerReportedPnl: number | null;
   txCount: number;
@@ -79,8 +83,16 @@ export type PortfolioSummary = {
   lifetimeSellAmount: number;
   netCashInvested: number;
   totalInvested: number;
+  /** Sum of current values for priced holdings only (0 when none are priced). */
   totalCurrentValue: number;
+  /** Unrealised P&L over priced holdings only, vs pricedInvestedAmount. */
   totalUnrealizedPnl: number;
+  /** Invested amount of priced holdings only — the basis for totalPnlPct. */
+  pricedInvestedAmount: number;
+  pricedCount: number;
+  unpricedCount: number;
+  /** True when every active holding has a manual/API price. */
+  allPriced: boolean;
   totalRealizedPnl: number;
   totalDividends: number;
   totalPnl: number;
@@ -265,16 +277,18 @@ export function summarizePortfolio(
     const costBasis = lots.reduce((a, l) => a + l.qty * l.unitCost, 0);
     const avgBuyPrice = quantityHeld > 0 ? round2(costBasis / quantityHeld) : 0;
     const investedAmount = round2(costBasis);
-    const hasMarketPrice = h.currentPrice !== null && h.currentPrice !== undefined;
-    const currentPrice = hasMarketPrice ? round2(h.currentPrice!) : avgBuyPrice;
-    const currentValue = round2(quantityHeld * currentPrice);
-    const unrealizedPnl = round2(currentValue - investedAmount);
-    const unrealizedPnlPct = investedAmount > 0 ? round2((unrealizedPnl / investedAmount) * 100) : 0;
+    const hasMarketPrice = h.currentPrice !== null && h.currentPrice !== undefined && h.currentPrice > 0;
+    // Missing price → null everywhere below. Never substitute avg buy price: that fabricates a ₹0 P&L.
+    const currentPrice = hasMarketPrice ? round2(h.currentPrice!) : null;
+    const currentValue = currentPrice !== null ? round2(quantityHeld * currentPrice) : null;
+    const unrealizedPnl = currentValue !== null ? round2(currentValue - investedAmount) : null;
+    const unrealizedPnlPct = unrealizedPnl !== null && investedAmount > 0 ? round2((unrealizedPnl / investedAmount) * 100) : null;
 
-    const dayChange = h.dayChange ?? (h.previousClose && hasMarketPrice ? round2(currentPrice - h.previousClose) : 0);
+    const dayChange =
+      currentPrice === null ? null : h.dayChange ?? (h.previousClose ? round2(currentPrice - h.previousClose) : null);
     const dayChangePct =
-      h.dayChangePct ?? (h.previousClose && h.previousClose > 0 && hasMarketPrice ? round2((dayChange / h.previousClose) * 100) : 0);
-    const todayPnl = round2(quantityHeld * dayChange);
+      dayChange === null ? null : h.dayChangePct ?? (h.previousClose && h.previousClose > 0 ? round2((dayChange / h.previousClose) * 100) : null);
+    const todayPnl = dayChange !== null ? round2(quantityHeld * dayChange) : null;
 
     return {
       id: h.id,
@@ -302,7 +316,7 @@ export function summarizePortfolio(
       unrealizedPnlPct,
       realizedPnl: round2(realizedPnl),
       dividendsReceived: round2(dividendsReceived),
-      totalPnl: round2(unrealizedPnl + realizedPnl + dividendsReceived),
+      totalPnl: unrealizedPnl !== null ? round2(unrealizedPnl + realizedPnl + dividendsReceived) : null,
       allocationPct: 0,
       brokerReportedPnl: h.brokerReportedPnl ?? null,
       txCount: txs.length,
@@ -310,20 +324,25 @@ export function summarizePortfolio(
   });
 
   const activeRaw = rawSummaries.filter((s) => s.quantityHeld > 0.0001);
+  const pricedRaw = activeRaw.filter((s) => s.currentValue !== null);
   const totalInvested = round2(activeRaw.reduce((a, s) => a + s.investedAmount, 0));
-  const totalCurrentValue = round2(activeRaw.reduce((a, s) => a + s.currentValue, 0));
-  const totalUnrealizedPnl = round2(totalCurrentValue - totalInvested);
+  const pricedInvestedAmount = round2(pricedRaw.reduce((a, s) => a + s.investedAmount, 0));
+  const totalCurrentValue = round2(pricedRaw.reduce((a, s) => a + (s.currentValue ?? 0), 0));
+  const totalUnrealizedPnl = round2(totalCurrentValue - pricedInvestedAmount);
   const totalRealizedPnl = round2(rawSummaries.reduce((a, s) => a + s.realizedPnl, 0));
   const totalDividends = round2(rawSummaries.reduce((a, s) => a + s.dividendsReceived, 0));
   const totalPnl = round2(totalUnrealizedPnl + totalRealizedPnl + totalDividends);
-  const totalPnlPct = totalInvested > 0 ? round2((totalUnrealizedPnl / totalInvested) * 100) : 0;
+  const totalPnlPct = pricedInvestedAmount > 0 ? round2((totalUnrealizedPnl / pricedInvestedAmount) * 100) : 0;
   const overallPnlPct = lifetimeBuyAmount > 0 ? round2((totalPnl / lifetimeBuyAmount) * 100) : 0;
-  const todayPnl = round2(activeRaw.reduce((a, s) => a + s.todayPnl, 0));
+  const todayPnl = round2(activeRaw.reduce((a, s) => a + (s.todayPnl ?? 0), 0));
+  const pricedCount = pricedRaw.length;
+  const unpricedCount = activeRaw.length - pricedRaw.length;
+  const allPriced = activeRaw.length > 0 && unpricedCount === 0;
 
   const holdingsWithAlloc = rawSummaries.map((s) => ({
     ...s,
     allocationPct:
-      s.quantityHeld > 0.0001 && totalCurrentValue > 0 ? round2((s.currentValue / totalCurrentValue) * 100) : 0,
+      s.currentValue !== null && totalCurrentValue > 0 ? round2((s.currentValue / totalCurrentValue) * 100) : 0,
   }));
 
   // Broker-wise summary
@@ -342,8 +361,8 @@ export function summarizePortfolio(
     };
     cur.holdingsCount += 1;
     cur.investedAmount = round2(cur.investedAmount + s.investedAmount);
-    cur.currentValue = round2(cur.currentValue + s.currentValue);
-    cur.unrealizedPnl = round2(cur.unrealizedPnl + s.unrealizedPnl);
+    cur.currentValue = round2(cur.currentValue + (s.currentValue ?? 0));
+    cur.unrealizedPnl = round2(cur.unrealizedPnl + (s.unrealizedPnl ?? 0));
     cur.realizedPnl = round2(cur.realizedPnl + s.realizedPnl);
     brokerAgg.set(key, cur);
   }
@@ -355,7 +374,7 @@ export function summarizePortfolio(
   // Sector allocation
   const sectorMap = new Map<string, number>();
   for (const s of holdingsWithAlloc) {
-    sectorMap.set(s.sector, (sectorMap.get(s.sector) ?? 0) + s.currentValue);
+    if (s.currentValue !== null) sectorMap.set(s.sector, (sectorMap.get(s.sector) ?? 0) + s.currentValue);
   }
   const sectorAllocation: AllocationSlice[] = Array.from(sectorMap.entries())
     .sort((a, b) => b[1] - a[1])
@@ -366,21 +385,22 @@ export function summarizePortfolio(
     }));
 
   const today = todayStr ?? new Date().toISOString().slice(0, 10);
-  if (totalCurrentValue > 0) {
+  // XIRR/CAGR need a complete terminal value — suppress them while any active holding is unpriced.
+  if (allPriced && totalCurrentValue > 0) {
     allFlows.push({ date: today, amount: totalCurrentValue });
   }
-  const xirrPct = calculateXirr(allFlows);
+  const xirrPct = allPriced ? calculateXirr(allFlows) : null;
 
   let cagrPct: number | null = null;
-  if (earliestBuyDate && totalInvested > 0 && totalCurrentValue > 0) {
+  if (allPriced && earliestBuyDate && totalInvested > 0 && totalCurrentValue > 0) {
     const years = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${earliestBuyDate}T00:00:00Z`)) / (365.25 * 86400000);
     if (years >= 0.25) {
       cagrPct = round2((Math.pow(totalCurrentValue / totalInvested, 1 / years) - 1) * 100);
     }
   }
 
-  const profitableCount = holdingsWithAlloc.filter((h) => h.quantityHeld > 0.0001 && h.unrealizedPnl > 0).length;
-  const lossMakingCount = holdingsWithAlloc.filter((h) => h.quantityHeld > 0.0001 && h.unrealizedPnl < 0).length;
+  const profitableCount = holdingsWithAlloc.filter((h) => h.unrealizedPnl !== null && h.unrealizedPnl > 0).length;
+  const lossMakingCount = holdingsWithAlloc.filter((h) => h.unrealizedPnl !== null && h.unrealizedPnl < 0).length;
   const topHoldingPct = holdingsWithAlloc.reduce((m, h) => Math.max(m, h.allocationPct), 0);
   const concentrationRisk: "Low" | "Moderate" | "High" =
     topHoldingPct >= 35 ? "High" : topHoldingPct >= 20 ? "Moderate" : "Low";
@@ -395,6 +415,10 @@ export function summarizePortfolio(
     totalInvested,
     totalCurrentValue,
     totalUnrealizedPnl,
+    pricedInvestedAmount,
+    pricedCount,
+    unpricedCount,
+    allPriced,
     totalRealizedPnl,
     totalDividends,
     totalPnl,
