@@ -13,6 +13,7 @@ import {
   shareTransactions,
 } from "@/db/schema";
 import { fail, guard } from "@/lib/action";
+import { checkProAccess } from "@/lib/gating";
 import { todayIn } from "@/lib/dates";
 import { parseHoldingsCsv, SUPPORTED_BROKERS } from "@/lib/investment-import";
 import { fetchIndianStockQuote, getMarketDataStatus, getQuoteProvider } from "@/lib/market-data";
@@ -99,6 +100,10 @@ export async function saveHolding(input: unknown) {
       })
       .parse(input);
 
+    if (!d.id) {
+      const access = await checkProAccess(u.id, "add_holding");
+      if (!access.allowed) fail(access.reason ?? "Free plan supports up to 5 holdings.");
+    }
     if (d.id) {
       const [existingRow] = await db
         .select({ currentPrice: shareHoldings.currentPrice })
@@ -281,6 +286,10 @@ export async function deleteTransaction(txId: string) {
 
 export async function confirmStatementImport(input: unknown) {
   return guard(async (u) => {
+    // Same Pro gate as the CSV import paths — without it free users could
+    // bulk-import holdings through the statement importer.
+    const access = await checkProAccess(u.id, "csv_import");
+    if (!access.allowed) fail(access.reason ?? "Statement import is a Pro feature.");
     const d = z
       .object({
         fileName: str(200, "File name"),
@@ -312,6 +321,23 @@ export async function confirmStatementImport(input: unknown) {
       .parse(input);
 
     const defaultDate = todayIn(u.timezone);
+
+    // Free-tier holding limit also applies to holdings created by this import.
+    {
+      const holdingAccess = await checkProAccess(u.id, "add_holding");
+      if (holdingAccess.planTier === "free") {
+        const existing = await db
+          .select({ symbol: shareHoldings.symbol })
+          .from(shareHoldings)
+          .where(eq(shareHoldings.userId, u.id));
+        const existingSymbols = new Set(existing.map((h) => h.symbol.toUpperCase()));
+        const newSymbols = new Set(d.rows.map((r) => r.symbol.toUpperCase()).filter((s) => !existingSymbols.has(s)));
+        if ((holdingAccess.current ?? 0) + newSymbols.size > (holdingAccess.limit ?? 5)) {
+          fail(holdingAccess.reason ?? "Free plan supports up to 5 holdings (shares + mutual funds combined). Upgrade to Uprise Pro for unlimited holdings.");
+        }
+      }
+    }
+
     let importedCount = 0;
     let skippedCount = 0;
 
@@ -410,6 +436,8 @@ export async function confirmStatementImport(input: unknown) {
 /** Backward-compatible CSV import action. */
 export async function importHoldingsCsv(input: unknown) {
   return guard(async (u) => {
+    const access = await checkProAccess(u.id, "csv_import");
+    if (!access.allowed) fail(access.reason ?? "CSV bulk import is a Pro feature.");
     const csv = z.string().min(1).max(1_000_000).parse(input);
     const rows = parseHoldingsCsv(csv);
     const tradeDate = todayIn(u.timezone);

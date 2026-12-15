@@ -101,7 +101,12 @@ function BellButton({ browser }: { browser: boolean }) {
   }, []);
 
   const markRead = async (id?: string) => {
-    await fetch("/api/notifications", { method: "POST", body: JSON.stringify({ id }) });
+    try {
+      const res = await fetch("/api/notifications", { method: "POST", body: JSON.stringify({ id }) });
+      if (!res.ok) return;
+    } catch {
+      return; // Keep local state untouched; the next poll will reconcile.
+    }
     setItems((l) => l.map((n) => (!id || n.id === id ? { ...n, readAt: n.readAt ?? new Date().toISOString() } : n)));
   };
 
@@ -153,7 +158,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
     setMode(next);
     document.documentElement.dataset.theme = next;
     document.cookie = `hp_theme=${next}; path=/; max-age=31536000; samesite=lax`;
-    setTheme(next);
+    void setTheme(next).catch(() => {});
   };
 
   const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();

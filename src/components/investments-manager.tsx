@@ -146,6 +146,7 @@ export function InvestmentsManager({
   imports,
   snapshots,
   today,
+  xirrLocked = false,
   marketStatus = { connected: false, providerName: "None configured", message: "Market API: Not Connected" },
 }: {
   portfolio: PortfolioSummary;
@@ -156,6 +157,7 @@ export function InvestmentsManager({
   imports: ImportRow[];
   snapshots: SnapshotRow[];
   today: string;
+  xirrLocked?: boolean;
   marketStatus?: MarketDataStatus;
 }) {
   const { run, pending } = useRun();
@@ -444,6 +446,9 @@ export function InvestmentsManager({
                   </span>
                 )}
                 {portfolio.xirrPct !== null && <span className="text-muted tabular-nums">{portfolio.xirrPct}%/yr</span>}
+                {xirrLocked && (
+                  <a href="/pricing" className="tabular-nums font-medium text-accent hover:underline" title="XIRR analytics is a Pro feature">XIRR · Pro</a>
+                )}
               </div>
               {portfolio.unpricedCount > 0 && (
                 <p className="mt-1.5 text-[12.5px] text-warn">{portfolio.unpricedCount} share{portfolio.unpricedCount === 1 ? "" : "s"} without a price — excluded, never estimated.</p>

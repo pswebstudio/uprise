@@ -44,7 +44,7 @@ export async function verifyPin(input: unknown) {
     if (!p?.pinEnabled || !p.pinHash) return;
     if (!(await verifyPassword(d.pin, p.pinHash))) fail("Incorrect PIN. Try again.");
     await db.update(sessions).set({ pinVerified: true }).where(eq(sessions.id, info.id));
-  });
+  }, { allowPinUnverified: true });
 }
 
 /** Start 2FA setup: stores a pending secret and returns it for the authenticator app. */

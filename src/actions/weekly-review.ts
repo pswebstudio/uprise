@@ -5,6 +5,7 @@ import { z } from "zod";
 import { batchQueries, db } from "@/db";
 import { cashFlowEntries, shareTransactions, weeklyReviews } from "@/db/schema";
 import { fail, guard } from "@/lib/action";
+import { checkProAccess } from "@/lib/gating";
 import { loadSnapshot } from "@/lib/data";
 import { addDays, startOfWeek } from "@/lib/dates";
 import { buildWeeklyReport } from "@/lib/weekly-review";
@@ -12,6 +13,8 @@ import { dateStr, id, optStr } from "@/lib/validators";
 
 export async function generateWeeklyReview(weekStartInput?: string) {
   return guard(async (u) => {
+    const access = await checkProAccess(u.id, "ai_weekly_review");
+    if (!access.allowed) fail(access.reason ?? "Full AI Weekly Review is a Pro feature.");
     const [snap, cashRows, txRows] = await batchQueries([
       () => loadSnapshot(u, 120),
       () => db.select().from(cashFlowEntries).where(eq(cashFlowEntries.userId, u.id)),

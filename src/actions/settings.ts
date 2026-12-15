@@ -15,9 +15,13 @@ const patch = (userId: string, values: Partial<typeof userSettings.$inferInsert>
   db.update(userSettings).set({ ...values, updatedAt: new Date() }).where(eq(userSettings.userId, userId));
 
 export async function setTheme(theme: "dark" | "light") {
-  const t = oneOf(["dark", "light"] as const).parse(theme);
-  (await cookies()).set("hp_theme", t, { path: "/", maxAge: 31536000 });
-  return guard(async (u) => void (await patch(u.id, { theme: t })));
+  // Validate + set the cookie inside guard: outside it, a bad value threw a raw
+  // ZodError to the caller and the cookie was set even for unauthenticated calls.
+  return guard(async (u) => {
+    const t = oneOf(["dark", "light"] as const).parse(theme);
+    await patch(u.id, { theme: t });
+    (await cookies()).set("hp_theme", t, { path: "/", maxAge: 31536000 });
+  });
 }
 
 export async function savePreferences(input: unknown) {

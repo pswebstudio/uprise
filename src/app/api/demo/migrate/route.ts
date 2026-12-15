@@ -2,7 +2,8 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { cashFlowEntries, habits } from "@/db/schema";
-import { getUser } from "@/lib/auth";
+import { getUser, isPinBlocked } from "@/lib/auth";
+import { checkProAccess } from "@/lib/gating";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,12 @@ const migrateSchema = z.object({
 export async function POST(req: Request) {
   const user = await getUser();
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (isPinBlocked(user)) return Response.json({ error: "Unlock the app with your PIN to continue." }, { status: 403 });
+
+  // Demo migration creates real habits, so the free-tier habit limit applies.
+  const habitAccess = await checkProAccess(user.id, "add_habit");
+  let habitsRemaining =
+    habitAccess.planTier === "pro" ? Number.POSITIVE_INFINITY : Math.max(0, (habitAccess.limit ?? 5) - (habitAccess.current ?? 0));
 
   const parsed = migrateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -44,6 +51,7 @@ export async function POST(req: Request) {
 
   const today = new Date().toISOString().slice(0, 10);
   for (const h of parsed.data.habits) {
+    if (habitsRemaining <= 0) break;
     const existing = await db
       .select({ id: habits.id })
       .from(habits)
@@ -57,6 +65,7 @@ export async function POST(req: Request) {
         startDate: today,
       });
       habitsInserted++;
+      habitsRemaining--;
     }
   }
 

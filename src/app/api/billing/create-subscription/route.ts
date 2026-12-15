@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { getUser } from "@/lib/auth";
+import { getUser, isPinBlocked } from "@/lib/auth";
 import { getRazorpayPlanId } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const user = await getUser();
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (isPinBlocked(user)) return Response.json({ error: "Unlock the app with your PIN to continue." }, { status: 403 });
 
   const planParam = req.nextUrl.searchParams.get("plan") === "annual" ? "annual" : "monthly";
   const keyId = process.env.RAZORPAY_KEY_ID;

@@ -3,19 +3,35 @@ import { db } from "@/db";
 import {
   badHabitIncidents,
   badHabits,
+  brokerAccounts,
+  cashFlowBudgets,
+  cashFlowEntries,
+  decisionJournal,
+  dismissedInsights,
+  financialProfiles,
   focusSessions,
   futureVision,
   goalMilestones,
   goals,
   habitLogs,
   habits,
+  investmentGoals,
+  investmentImports,
+  investmentWatchlist,
   journalEntries,
+  lifeEvents,
   moodLogs,
+  mutualFundHoldings,
+  netWorthSnapshots,
   notifications,
+  portfolioSnapshots,
   routineItems,
   routineLogs,
   routines,
+  shareHoldings,
   tasks,
+  userAchievements,
+  weeklyReviews,
 } from "@/db/schema";
 import { addDays, dow, hourIn, todayIn } from "@/lib/dates";
 
@@ -38,8 +54,26 @@ function atLocal(date: string, hour: number, minute: number, tz: string) {
   return new Date(guess.getTime() + diff * 3600000);
 }
 
-/** Wipes every tracked record for a user (keeps the account and settings). */
+/** Wipes every tracked record for a user (keeps the account and settings).
+ *  Deletes ALL user-owned tables — previously investments, cash flow, decisions
+ *  etc. survived a "clear all data" even though the UI claimed otherwise. */
 export async function clearUserData(userId: string) {
+  await db.delete(shareHoldings).where(eq(shareHoldings.userId, userId));
+  await db.delete(mutualFundHoldings).where(eq(mutualFundHoldings.userId, userId));
+  await db.delete(brokerAccounts).where(eq(brokerAccounts.userId, userId));
+  await db.delete(cashFlowEntries).where(eq(cashFlowEntries.userId, userId));
+  await db.delete(cashFlowBudgets).where(eq(cashFlowBudgets.userId, userId));
+  await db.delete(decisionJournal).where(eq(decisionJournal.userId, userId));
+  await db.delete(weeklyReviews).where(eq(weeklyReviews.userId, userId));
+  await db.delete(investmentWatchlist).where(eq(investmentWatchlist.userId, userId));
+  await db.delete(investmentGoals).where(eq(investmentGoals.userId, userId));
+  await db.delete(investmentImports).where(eq(investmentImports.userId, userId));
+  await db.delete(portfolioSnapshots).where(eq(portfolioSnapshots.userId, userId));
+  await db.delete(netWorthSnapshots).where(eq(netWorthSnapshots.userId, userId));
+  await db.delete(financialProfiles).where(eq(financialProfiles.userId, userId));
+  await db.delete(lifeEvents).where(eq(lifeEvents.userId, userId));
+  await db.delete(dismissedInsights).where(eq(dismissedInsights.userId, userId));
+  await db.delete(userAchievements).where(eq(userAchievements.userId, userId));
   await db.delete(routines).where(eq(routines.userId, userId));
   await db.delete(habits).where(eq(habits.userId, userId));
   await db.delete(badHabits).where(eq(badHabits.userId, userId));
@@ -118,8 +152,8 @@ export async function seedSampleData(userId: string, tz: string) {
     { name: "Read 20 minutes", description: "Non-fiction before bed", category: "Learning", frequency: "daily", target: 1, unit: null, reminder: "20:30", base: 0.6 },
     { name: "Meditation", description: "10 minutes of quiet breathing", category: "Mind", frequency: "daily", target: 1, unit: null, reminder: "07:15", base: 0.55 },
     { name: "Drink water", description: "Stay hydrated through the day", category: "Health", frequency: "daily", target: 8, unit: "glasses", reminder: null, base: 0.6 },
-    { name: "Learn a new skill", description: "Practice SQL or design", category: "Learning", frequency: "weekly", target: 3, unit: "sessions", reminder: null, base: 0.4 },
-    { name: "Sleep on time", description: "In bed before 23:00", category: "Sleep", frequency: "daily", target: 1, unit: null, reminder: "22:00", base: 0.45 },
+    // NOTE: capped at the free-tier limit (5 active habits, see lib/gating.ts)
+    // so seeded/sample accounts don't start over the limit.
   ];
   const insertedHabits = await db
     .insert(habits)

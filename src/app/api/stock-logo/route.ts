@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { getUser } from "@/lib/auth";
 
 const SYMBOL_RE = /^[A-Z0-9.&_-]{1,30}$/;
 
@@ -18,6 +19,10 @@ function buildCandidates(symbol: string): string[] {
 }
 
 export async function GET(req: NextRequest) {
+  // Authenticated-only: same-origin <img> requests carry the session cookie.
+  const user = await getUser();
+  if (!user) return new Response(null, { status: 401 });
+
   const raw = req.nextUrl.searchParams.get("symbol")?.trim().toUpperCase().replace(/^(NSE|BSE):/, "") ?? "";
   if (!SYMBOL_RE.test(raw)) {
     return new Response(null, { status: 400 });

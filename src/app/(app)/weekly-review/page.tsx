@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { batchQueries, db } from "@/db";
 import { cashFlowEntries, shareTransactions, weeklyReviews } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { checkProAccess } from "@/lib/gating";
 import { loadSnapshot } from "@/lib/data";
 import { addDays, startOfWeek } from "@/lib/dates";
 import { buildWeeklyReport, type WeeklySummaryData } from "@/lib/weekly-review";
@@ -23,8 +24,10 @@ export default async function WeeklyReviewPage() {
   const lastWeekStart = addDays(currentWeekStart, -7);
 
   // Auto-generate current week's review if it doesn't exist yet (unique on userId + weekStart).
+  // Generation is a Pro feature (see generateWeeklyReview action); existing reviews stay viewable.
+  const weeklyAccess = await checkProAccess(user.id, "ai_weekly_review");
   let reviews = existingRows;
-  if (!reviews.some((r) => r.weekStart === currentWeekStart)) {
+  if (weeklyAccess.allowed && !reviews.some((r) => r.weekStart === currentWeekStart)) {
     const weekEnd = addDays(currentWeekStart, 6);
     const { summary, priorities } = buildWeeklyReport({
       snap,

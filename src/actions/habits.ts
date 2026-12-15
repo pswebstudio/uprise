@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { habitLogs, habits } from "@/db/schema";
 import { fail, guard } from "@/lib/action";
 import { todayIn } from "@/lib/dates";
+import { checkProAccess } from "@/lib/gating";
 import { bool, dateStr, id, int, oneOf, optStr, optTime, str } from "@/lib/validators";
 
 export async function saveHabit(input: unknown) {
@@ -28,6 +29,8 @@ export async function saveHabit(input: unknown) {
     if (hid) {
       await db.update(habits).set(vals).where(and(eq(habits.id, hid), eq(habits.userId, u.id)));
     } else {
+      const access = await checkProAccess(u.id, "add_habit");
+      if (!access.allowed) fail(access.reason ?? "Free plan supports up to 5 active habits.");
       await db.insert(habits).values({ ...vals, userId: u.id });
     }
   });

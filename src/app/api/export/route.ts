@@ -36,13 +36,14 @@ import {
   userAchievements,
   weeklyReviews,
 } from "@/db/schema";
-import { getUser } from "@/lib/auth";
+import { getUser, isPinBlocked } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const user = await getUser();
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (isPinBlocked(user)) return Response.json({ error: "Unlock the app with your PIN to continue." }, { status: 403 });
   const id = user.id;
   const [r, ri, rl, h, hl, bh, bhi, g, gm, fv, t, fs, je, ml, ua, n, ach, ba, sh, stx, mf, mft, cfe, cfb, fp, dj, di, le, wr, iw, ig, ii, ps, nws] = await batchQueries([
     () => db.select().from(routines).where(eq(routines.userId, id)),

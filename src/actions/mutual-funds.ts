@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { mutualFundHoldings, mutualFundTransactions } from "@/db/schema";
 import { fail, guard } from "@/lib/action";
+import { checkProAccess } from "@/lib/gating";
 import { todayIn } from "@/lib/dates";
 import { parseMutualFundCsv } from "@/lib/mutual-funds";
 import { dateStr, id, oneOf, optStr, str } from "@/lib/validators";
@@ -30,6 +31,10 @@ export async function saveMutualFund(input: unknown) {
       tradeDate: z.union([z.literal(""), z.null(), z.undefined(), dateStr]).optional(),
     }).parse(input);
 
+    if (!d.id) {
+      const access = await checkProAccess(u.id, "add_holding");
+      if (!access.allowed) fail(access.reason ?? "Free plan supports up to 5 holdings.");
+    }
     if (d.id) {
       const [existing] = await db.select({ currentNav: mutualFundHoldings.currentNav }).from(mutualFundHoldings)
         .where(and(eq(mutualFundHoldings.id, d.id), eq(mutualFundHoldings.userId, u.id)));
@@ -129,6 +134,8 @@ export async function deleteMutualFundTransaction(txId: string) {
 /** Import a mutual-fund holdings CSV. Duplicates (same scheme+units+NAV+date) are skipped. */
 export async function importMutualFundsCsv(input: unknown) {
   return guard(async (u) => {
+    const access = await checkProAccess(u.id, "csv_import");
+    if (!access.allowed) fail(access.reason ?? "CSV bulk import is a Pro feature.");
     const csv = z.string().min(1).max(1_000_000).parse(input);
     const { rows, errors } = parseMutualFundCsv(csv);
     const defaultDate = todayIn(u.timezone);

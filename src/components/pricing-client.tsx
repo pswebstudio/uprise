@@ -5,6 +5,30 @@ import { Check, Crown } from "lucide-react";
 
 export function PricingClient() {
   const [annual, setAnnual] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const handleUpgrade = async () => {
+    setLoading(true);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/billing/create-subscription?plan=${annual ? "annual" : "monthly"}`);
+      if (res.redirected) {
+        window.location.href = res.url;
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as { error?: string; subscriptionId?: string } | null;
+      if (!res.ok) {
+        setMessage(data?.error ?? "Unable to start checkout. Please sign in or configure Razorpay test keys.");
+      } else if (data?.subscriptionId) {
+        setMessage(`Subscription created (${data.subscriptionId}). Complete payment in Razorpay.`);
+      }
+    } catch {
+      setMessage("Network error while starting checkout.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-8 px-4 py-10 text-slate-100">
@@ -76,12 +100,17 @@ export function PricingClient() {
             <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-400" /> XIRR analytics &amp; full AI Weekly Review</li>
             <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-400" /> All insights with history &amp; PDF/CSV reports</li>
           </ul>
-          <a
-            href={`/api/billing/create-subscription?plan=${annual ? "annual" : "monthly"}`}
-            className="mt-6 block w-full rounded-lg bg-emerald-500 py-2.5 text-center text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleUpgrade}
+            className="mt-6 block w-full rounded-lg bg-emerald-500 py-2.5 text-center text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
           >
-            Upgrade to Uprise Pro
-          </a>
+            {loading ? "Starting Checkout..." : "Upgrade to Uprise Pro"}
+          </button>
+          {message && (
+            <p className="mt-3 text-center text-xs text-amber-300">{message}</p>
+          )}
         </div>
       </div>
 

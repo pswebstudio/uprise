@@ -5,7 +5,22 @@ import { verifyRazorpaySignature } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
 
+// Best-effort in-memory dedupe (lost on restart; the DB updates below are
+// idempotent, so a replayed event after a restart is harmless).
 const processedEvents = new Set<string>();
+
+type WebhookPayload = {
+  event?: string;
+  payload?: {
+    subscription?: {
+      entity?: {
+        id?: string;
+        current_end?: number;
+        notes?: { userId?: string };
+      };
+    };
+  };
+};
 
 export async function POST(req: Request) {
   const rawBody = await req.text();
@@ -16,18 +31,12 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid webhook signature" }, { status: 400 });
   }
 
-  const payload = JSON.parse(rawBody) as {
-    event?: string;
-    payload?: {
-      subscription?: {
-        entity?: {
-          id?: string;
-          current_end?: number;
-          notes?: { userId?: string };
-        };
-      };
-    };
-  };
+  let payload: WebhookPayload;
+  try {
+    payload = JSON.parse(rawBody) as WebhookPayload;
+  } catch {
+    return Response.json({ error: "Malformed JSON payload" }, { status: 400 });
+  }
 
   const eventType = payload.event ?? "";
   const sub = payload.payload?.subscription?.entity;
@@ -37,25 +46,33 @@ export async function POST(req: Request) {
   if (processedEvents.has(eventKey)) {
     return Response.json({ ok: true, duplicate: true });
   }
-  processedEvents.add(eventKey);
 
   const userId = sub?.notes?.userId;
   if (!userId) {
+    processedEvents.add(eventKey);
     return Response.json({ ok: true, ignored: "No userId in notes" });
   }
 
-  if (eventType === "subscription.activated" || eventType === "subscription.charged") {
-    const expiresAt = sub?.current_end ? new Date(sub.current_end * 1000) : null;
-    await db
-      .update(profiles)
-      .set({ planTier: "pro", proExpiresAt: expiresAt })
-      .where(eq(profiles.id, userId));
-  } else if (eventType === "subscription.halted" || eventType === "subscription.cancelled") {
-    await db
-      .update(profiles)
-      .set({ planTier: "free" })
-      .where(eq(profiles.id, userId));
+  try {
+    if (eventType === "subscription.activated" || eventType === "subscription.charged") {
+      const expiresAt = sub?.current_end ? new Date(sub.current_end * 1000) : null;
+      await db
+        .update(profiles)
+        .set({ planTier: "pro", proExpiresAt: expiresAt })
+        .where(eq(profiles.id, userId));
+    } else if (eventType === "subscription.halted" || eventType === "subscription.cancelled") {
+      await db
+        .update(profiles)
+        .set({ planTier: "free" })
+        .where(eq(profiles.id, userId));
+    }
+  } catch (error) {
+    // Do NOT mark processed: Razorpay will retry, and the retry must re-run
+    // the update instead of being swallowed as a "duplicate".
+    console.error("[billing:webhook]", error);
+    return Response.json({ error: "Webhook processing failed; please retry" }, { status: 500 });
   }
 
+  processedEvents.add(eventKey);
   return Response.json({ ok: true, eventType });
 }

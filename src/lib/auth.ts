@@ -17,6 +17,7 @@ export type SessionUser = {
   avatarUrl: string | null;
   timezone: string;
   pinEnabled: boolean;
+  pinVerified: boolean;
   totpEnabled: boolean;
   authProvider: string;
   settings: Settings;
@@ -94,6 +95,7 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
       avatarUrl: profiles.avatarUrl,
       timezone: profiles.timezone,
       pinEnabled: profiles.pinEnabled,
+      pinVerified: sessions.pinVerified,
       totpEnabled: profiles.totpEnabled,
       authProvider: profiles.authProvider,
     })
@@ -122,6 +124,11 @@ export async function getSessionInfo() {
     .limit(1);
   return row ?? null;
 }
+
+/** True when the user has a PIN set but this session hasn't unlocked with it yet.
+ *  Pages use this only to render the PinGate UI; server actions (guard) and API
+ *  routes must also refuse to serve data while blocked. */
+export const isPinBlocked = (u: SessionUser) => u.pinEnabled && !u.pinVerified;
 
 export async function requireUser(): Promise<SessionUser> {
   const user = await getUser();

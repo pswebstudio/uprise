@@ -12,6 +12,7 @@ import {
   shareTransactions,
 } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { checkProAccess } from "@/lib/gating";
 import { todayIn } from "@/lib/dates";
 import { summarizePortfolio } from "@/lib/investments";
 import { getMarketDataStatus } from "@/lib/market-data";
@@ -37,7 +38,10 @@ export default async function InvestmentsPage() {
     () => db.select().from(portfolioSnapshots).where(eq(portfolioSnapshots.userId, user.id)).orderBy(asc(portfolioSnapshots.snapshotDate)),
   ] as const);
 
-  const portfolio = summarizePortfolio(holdings, transactions, brokers, today);
+  const rawPortfolio = summarizePortfolio(holdings, transactions, brokers, today);
+  // XIRR is a Pro feature: compute it, but only expose it to Pro users.
+  const xirrAccess = await checkProAccess(user.id, "xirr");
+  const portfolio = xirrAccess.allowed ? rawPortfolio : { ...rawPortfolio, xirrPct: null };
 
   // Record today's valuation snapshot only when every active holding is priced —
   // a partial/zero value would corrupt historical performance.
@@ -105,6 +109,7 @@ export default async function InvestmentsPage() {
         }))}
         snapshots={snapshots}
         today={today}
+        xirrLocked={!xirrAccess.allowed}
         marketStatus={getMarketDataStatus()}
       />
     </div>

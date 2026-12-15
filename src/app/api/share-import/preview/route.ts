@@ -1,7 +1,8 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { shareTransactions } from "@/db/schema";
-import { getUser } from "@/lib/auth";
+import { getUser, isPinBlocked } from "@/lib/auth";
+import { checkProAccess } from "@/lib/gating";
 import { parseStatementBuffer, SUPPORTED_BROKERS } from "@/lib/investment-import";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,10 @@ export async function POST(request: Request) {
 async function handlePreview(request: Request) {
   const user = await getUser();
   if (!user) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
+  if (isPinBlocked(user)) return Response.json({ error: "Unlock the app with your PIN to continue." }, { status: 403 });
+
+  const access = await checkProAccess(user.id, "csv_import");
+  if (!access.allowed) return Response.json({ error: access.reason ?? "Statement import is a Pro feature." }, { status: 403 });
 
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > 6_000_000) {

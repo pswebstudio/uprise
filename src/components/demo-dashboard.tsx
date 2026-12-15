@@ -1,19 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { CheckCircle2, Circle, Lock, TrendingUp, Wallet, Sparkles } from "lucide-react";
 import { DemoBanner } from "@/components/demo-banner";
 import { loadDemoState } from "@/lib/demo-storage";
 import type { DemoDataset } from "@/lib/demo-data";
 
-export function DemoDashboard() {
-  const [data, setData] = useState<DemoDataset | null>(null);
-  const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
+// loadDemoState reads localStorage, so it can only run on the client. Memoize the
+// snapshot (getSnapshot must return a stable reference) and read it via
+// useSyncExternalStore with a null server snapshot instead of an effect.
+let cachedDemo: DemoDataset | null = null;
+function getDemoSnapshot(): DemoDataset {
+  cachedDemo ??= loadDemoState();
+  return cachedDemo;
+}
+const subscribeDemo = () => () => {};
+const getServerDemoSnapshot = (): DemoDataset | null => null;
 
-  useEffect(() => {
-    setData(loadDemoState());
-  }, []);
+export function DemoDashboard() {
+  const data = useSyncExternalStore<DemoDataset | null>(subscribeDemo, getDemoSnapshot, getServerDemoSnapshot);
+  const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
 
   const blockMutation = () => {
     setBlockedMsg("Create a free account to save your progress.");
