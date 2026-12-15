@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3, Bell, BookMarked, BookOpen, Calculator, CalendarCheck2, CalendarClock, CalendarDays,
-  Check, Compass, GitBranch, Home, Lightbulb, LogOut, Menu, Moon, PieChart, Repeat, Search, Settings,
+  Check, Compass, Crown, GitBranch, Home, Lightbulb, LogOut, Menu, Moon, PieChart, Repeat, Search, Settings,
   ShieldBan, ShieldCheck, Sparkles, Sun, Target, Timer, TrendingUp, Trophy, Wallet, X,
   type LucideIcon,
 } from "lucide-react";
@@ -206,6 +206,9 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a page…" className="input !min-h-10 !rounded-full !py-2 pl-9 text-sm" aria-label="Search pages" />
         </div>
       </div>
+      <Link href="/pricing" className={`mx-3 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${path.startsWith("/pricing") ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
+        <Crown size={16} />Plans &amp; Pricing
+      </Link>
       <Link href="/settings" className={`mx-3 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${path.startsWith("/settings") ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
         <Settings size={16} />Settings
       </Link>
@@ -286,7 +289,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
               <h2 className="text-lg font-bold">All sections</h2>
               <button className="btn btn-ghost btn-icon" onClick={() => setMoreOpen(false)} aria-label="Close menu"><X size={18} /></button>
             </div>
-            {[...MORE_GROUPS, { title: "More", items: [{ href: "/settings", label: "Settings", icon: Settings }] }].map((group) => (
+            {[...MORE_GROUPS, { title: "More", items: [{ href: "/pricing", label: "Plans", icon: Crown }, { href: "/settings", label: "Settings", icon: Settings }] }].map((group) => (
               <div key={group.title} className="mb-4">
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">{group.title}</p>
                 <div className="grid grid-cols-4 gap-2">
