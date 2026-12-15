@@ -42,6 +42,22 @@ export function VerifyTotpForm() {
 }
 import { Field, PasswordInput, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
 
+export function DemoAuthCta() {
+  return (
+    <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-center">
+      <p className="text-xs font-medium text-emerald-300">
+        Your Money. Your Progress. Your Uprise.
+      </p>
+      <Link
+        href="/demo"
+        className="mt-2 inline-flex w-full items-center justify-center rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+      >
+        Try Live Demo (No Sign-Up)
+      </Link>
+    </div>
+  );
+}
+
 export function LoginForm() {
   const { run, pending } = useRun();
   const router = useRouter();
@@ -56,6 +72,7 @@ export function LoginForm() {
         });
       }}
     >
+      <DemoAuthCta />
       <Field label="Email">
         <input name="email" type="email" required autoComplete="email" className="input" placeholder="you@example.com" />
       </Field>

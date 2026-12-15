@@ -38,6 +38,7 @@ export const profiles = pgTable("profiles", {
   totpSecretEnc: text("totp_secret_enc"),
   totpEnabled: boolean("totp_enabled").notNull().default(false),
   totpBackupHashes: text("totp_backup_hashes").array().notNull().default([]),
+  onboardingCompletedAt: ts("onboarding_completed_at"),
   createdAt: createdAt(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
