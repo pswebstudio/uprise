@@ -1,8 +1,6 @@
 import { asc, desc, eq } from "drizzle-orm";
-import Link from "next/link";
-import { TrendingUp } from "lucide-react";
 import { MutualFundsManager } from "@/components/mutual-funds-manager";
-import { PageHeader } from "@/components/ui";
+import { InvestSwitch, PageHeader } from "@/components/ui";
 import { batchQueries, db } from "@/db";
 import { mutualFundHoldings, mutualFundTransactions } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -32,12 +30,8 @@ export default async function MutualFundsPage() {
     <div>
       <PageHeader
         title="Mutual Funds"
-        subtitle="Funds you own. Add units + buy NAV, then today's NAV to see profit or loss."
-        actions={
-          <Link href="/investments" className="btn btn-ghost">
-            <TrendingUp size={15} /> Shares portfolio
-          </Link>
-        }
+        subtitle="Funds you own — what you paid, what they're worth, and profit/loss."
+        actions={<InvestSwitch current="funds" />}
       />
       <MutualFundsManager
         portfolio={portfolio}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { PieChart, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
@@ -78,6 +78,47 @@ export function Tabs({ tabs, current }: { tabs: { href: string; label: string; k
         </Link>
       ))}
     </div>
+  );
+}
+
+/** Groww-style segmented switch between the Shares and Mutual Funds portfolios. */
+export function InvestSwitch({ current }: { current: "shares" | "funds" }) {
+  const items = [
+    { key: "shares" as const, href: "/investments", label: "Shares", icon: TrendingUp },
+    { key: "funds" as const, href: "/mutual-funds", label: "Mutual Funds", icon: PieChart },
+  ];
+  return (
+    <nav aria-label="Investment type" className="inline-flex rounded-full bg-surface2 p-1 ring-1 ring-line">
+      {items.map((i) => (
+        <Link
+          key={i.key}
+          href={i.href}
+          aria-current={current === i.key ? "page" : undefined}
+          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${
+            current === i.key ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
+          }`}
+        >
+          <i.icon size={14} className={current === i.key ? "text-accent" : undefined} />
+          {i.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Signed ₹ P&L with optional % — green for profit, red for loss (Groww convention). */
+export function PnlText({ amount, pct, suffix = "" }: { amount: number; pct?: number | null; suffix?: string }) {
+  const up = amount >= 0;
+  const Icon = up ? TrendingUp : TrendingDown;
+  return (
+    <span className={`inline-flex items-center gap-1 font-semibold tabular-nums ${up ? "pnl-up" : "pnl-down"}`}>
+      <Icon size={15} aria-hidden />
+      {up ? "+" : "-"}₹{Math.abs(amount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+      {pct !== null && pct !== undefined && (
+        <span>({up && pct >= 0 ? "+" : ""}{pct.toFixed(2)}%)</span>
+      )}
+      {suffix}
+    </span>
   );
 }
 

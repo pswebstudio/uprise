@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { IndianRupee, PieChart, Plus, Search, TrendingDown, TrendingUp } from "lucide-react";
+import { IndianRupee, PieChart, Plus, Search } from "lucide-react";
 import { addMutualFundTransaction, deleteMutualFund, deleteMutualFundTransaction, importMutualFundsCsv, saveMutualFund, updateNav } from "@/actions/mutual-funds";
 import { DeleteButton, Field, Modal, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
-import { Card, EmptyState } from "@/components/ui";
+import { Card, EmptyState, PnlText } from "@/components/ui";
 import { fmtDate } from "@/lib/dates";
 import type { MfHoldingSummary, MfPortfolioSummary } from "@/lib/mutual-funds";
 
@@ -34,8 +34,6 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
     return [...list].sort((a, b) => (b.currentValue ?? b.investedAmount) - (a.currentValue ?? a.investedAmount));
   }, [active, search]);
 
-  const up = portfolio.totalUnrealizedPnl >= 0;
-
   const handleImport = async (file: File) => {
     setImporting(true);
     try {
@@ -53,48 +51,47 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
   return (
     <div className="space-y-6">
       {/* NAV status — honest about there being no live AMFI feed */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-[13px] font-medium text-warn" role="status">
-        <span className="size-2 rounded-full bg-warn" aria-hidden />
-        <span>NAV: Manual — no live mutual-fund feed is connected. Enter the latest NAV from your app/statement for each scheme.</span>
+      <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted" role="status">
+        <span className="size-1.5 rounded-full bg-warn" aria-hidden />
+        <span>NAV is manual — no live mutual-fund feed is connected. Enter the latest NAV for each scheme below.</span>
       </div>
 
-      {/* Hero */}
-      <section className="card overflow-hidden !border-transparent bg-gradient-to-br from-accent to-[#008f6a] text-white shadow-[0_16px_36px_-16px_rgba(0,179,134,.55)]">
-        <div className="p-5 sm:p-7">
+      {/* Hero — clean white card matching the Shares portfolio */}
+      <section className="card overflow-hidden">
+        <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-white/75">
-                Mutual funds value{portfolio.pricedCount > 0 && portfolio.unpricedCount > 0 ? ` · ${portfolio.pricedCount} of ${active.length} priced` : ` · ${active.length} scheme${active.length === 1 ? "" : "s"}`}
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-muted">
+                Current value{portfolio.pricedCount > 0 && portfolio.unpricedCount > 0 ? ` · ${portfolio.pricedCount} of ${active.length} priced` : ` · ${active.length} scheme${active.length === 1 ? "" : "s"}`}
               </p>
-              <p className="mt-1 text-[34px] font-bold leading-none tabular-nums tracking-tight sm:text-[42px]">
+              <p className="mt-1 text-[34px] font-bold leading-none tabular-nums tracking-tight sm:text-[40px]">
                 {portfolio.pricedCount > 0 ? `₹${money(portfolio.totalCurrentValue)}` : "—"}
               </p>
-              {portfolio.pricedCount > 0 ? (
-                <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold tabular-nums">
-                  {up ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
-                  {signed(portfolio.totalUnrealizedPnl)} ({up ? "+" : ""}{portfolio.totalPnlPct.toFixed(2)}%) notional
-                </p>
-              ) : (
-                <p className="mt-2.5 inline-flex rounded-full bg-white/20 px-3 py-1 text-sm font-bold">Add NAVs to see profit/loss</p>
-              )}
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                {portfolio.pricedCount > 0 ? (
+                  <PnlText amount={portfolio.totalUnrealizedPnl} pct={portfolio.totalPnlPct} />
+                ) : (
+                  <span className="font-medium text-muted">Add NAVs to see profit/loss</span>
+                )}
+              </div>
               {portfolio.unpricedCount > 0 && (
-                <p className="mt-2 text-[13px] text-white/85">{portfolio.unpricedCount} scheme{portfolio.unpricedCount === 1 ? "" : "s"} without a NAV — excluded from value &amp; P&amp;L, never estimated.</p>
+                <p className="mt-1.5 text-[12.5px] text-warn">{portfolio.unpricedCount} scheme{portfolio.unpricedCount === 1 ? "" : "s"} without a NAV — excluded, never estimated.</p>
               )}
             </div>
-            <button type="button" className="btn !border-transparent bg-white !text-[#007a5b] shadow-none hover:!bg-white/90" onClick={() => setFundModal({ open: true })}>
+            <button type="button" className="btn btn-primary btn-sm shrink-0" onClick={() => setFundModal({ open: true })}>
               <Plus size={15} /> Add fund
             </button>
           </div>
-          <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/25 pt-4 sm:grid-cols-4">
+          <div className="mt-5 grid grid-cols-2 border-t border-line pt-4 sm:grid-cols-4">
             {[
-              { label: "You paid", value: `₹${money(portfolio.totalInvested)}` },
-              { label: "Profit/Loss total", value: portfolio.pricedCount > 0 ? signed(portfolio.totalPnl) : "—" },
-              { label: "Profit from sold + dividends", value: signed(portfolio.totalRealizedPnl + portfolio.totalDividends) },
-              { label: "Schemes", value: String(active.length) },
-            ].map((s) => (
-              <div key={s.label}>
-                <p className="text-[11.5px] font-semibold uppercase tracking-wider text-white/70">{s.label}</p>
-                <p className="mt-0.5 truncate text-[15px] font-bold tabular-nums sm:text-base">{s.value}</p>
+              { label: "Invested", value: `₹${money(portfolio.totalInvested)}`, tone: "" },
+              { label: "Total P&L", value: portfolio.pricedCount > 0 ? signed(portfolio.totalPnl) : "—", tone: portfolio.pricedCount > 0 ? (portfolio.totalPnl >= 0 ? "pnl-up" : "pnl-down") : "" },
+              { label: "Realised + dividends", value: signed(portfolio.totalRealizedPnl + portfolio.totalDividends), tone: portfolio.totalRealizedPnl + portfolio.totalDividends >= 0 ? "pnl-up" : "pnl-down" },
+              { label: "Schemes", value: String(active.length), tone: "" },
+            ].map((s, i) => (
+              <div key={s.label} className={`px-3 py-1 ${i > 0 ? "border-l border-line/70" : ""} ${i === 2 ? "border-l-0 sm:border-l" : ""}`}>
+                <p className="text-[11.5px] font-medium uppercase tracking-wider text-muted">{s.label}</p>
+                <p className={`mt-0.5 truncate text-[15px] font-bold tabular-nums sm:text-base ${s.tone}`}>{s.value}</p>
               </div>
             ))}
           </div>
@@ -147,13 +144,13 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
               <table className="w-full min-w-[840px] text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-line text-[11px] uppercase tracking-wide text-muted">
-                    <th className="pb-2.5 font-medium">Scheme (fund name)</th>
+                    <th className="pb-2.5 font-medium">Scheme</th>
                     <th className="pb-2.5 text-right font-medium" title="How many units you own">Units</th>
-                    <th className="pb-2.5 text-right font-medium" title="Average NAV you paid per unit">Buy NAV (avg)</th>
-                    <th className="pb-2.5 text-right font-medium" title="Total money you have put in">You paid</th>
-                    <th className="pb-2.5 text-right font-medium" title="Latest NAV — tap to enter it">NAV today</th>
-                    <th className="pb-2.5 text-right font-medium" title="Units × NAV today">Worth today</th>
-                    <th className="pb-2.5 text-right font-medium" title="Worth today minus what you paid">Profit/Loss</th>
+                    <th className="pb-2.5 text-right font-medium" title="Average NAV you paid per unit">Avg. NAV</th>
+                    <th className="pb-2.5 text-right font-medium" title="Total money you have put in">Invested</th>
+                    <th className="pb-2.5 text-right font-medium" title="Latest NAV — tap to enter it">NAV</th>
+                    <th className="pb-2.5 text-right font-medium" title="Units × NAV today">Returns value</th>
+                    <th className="pb-2.5 text-right font-medium" title="Worth today minus what you paid">P&amp;L</th>
                     <th className="pb-2.5 text-right font-medium">Actions</th>
                   </tr>
                 </thead>

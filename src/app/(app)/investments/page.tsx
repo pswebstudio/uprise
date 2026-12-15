@@ -1,8 +1,6 @@
 import { asc, desc, eq } from "drizzle-orm";
-import Link from "next/link";
-import { PieChart } from "lucide-react";
 import { InvestmentsManager } from "@/components/investments-manager";
-import { PageHeader } from "@/components/ui";
+import { InvestSwitch, PageHeader } from "@/components/ui";
 import { batchQueries, db } from "@/db";
 import {
   brokerAccounts,
@@ -92,12 +90,8 @@ export default async function InvestmentsPage() {
     <div>
       <PageHeader
         title="Portfolio"
-        subtitle="Shares you own. Add today's price to see your profit or loss."
-        actions={
-          <Link href="/mutual-funds" className="btn btn-ghost">
-            <PieChart size={15} /> Mutual Funds
-          </Link>
-        }
+        subtitle="Your shares — current value, profit/loss and holdings in one place."
+        actions={<InvestSwitch current="shares" />}
       />
       <InvestmentsManager
         portfolio={portfolio}

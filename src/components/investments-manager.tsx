@@ -40,7 +40,7 @@ import {
 } from "@/actions/investments";
 import { Bars, TrendArea } from "@/components/charts";
 import { DeleteButton, Field, Modal, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
-import { Card, EmptyState, Progress, Stat } from "@/components/ui";
+import { Card, EmptyState, PnlText, Progress, Stat } from "@/components/ui";
 import { addDays, fmtDate } from "@/lib/dates";
 import { SUPPORTED_BROKERS, type ImportPreview } from "@/lib/investment-import";
 import type { BrokerAccount, HoldingSummary, PortfolioSummary } from "@/lib/investments";
@@ -415,63 +415,76 @@ export function InvestmentsManager({
   return (
     <div className="space-y-6">
       {/* Market-data status — never imply a live feed that isn't connected. */}
-      <div className={`flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-3 text-[13px] font-medium ${marketStatus.connected ? "border-accent/40 bg-accent-soft text-accent" : "border-warn/40 bg-warn/10 text-warn"}`} role="status">
-        <span className={`size-2 rounded-full ${marketStatus.connected ? "bg-accent" : "bg-warn"}`} aria-hidden />
+      <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted" role="status">
+        <span className={`size-1.5 rounded-full ${marketStatus.connected ? "bg-accent" : "bg-warn"}`} aria-hidden />
         <span>{marketStatus.message}</span>
-        {!marketStatus.connected && <span className="text-muted">Tap a share’s price below to enter it manually.</span>}
+        {!marketStatus.connected && <span>· Tap a share&rsquo;s price below to enter it manually.</span>}
       </div>
-      {/* Portfolio hero — one big number, three supporting facts. Details live in Insights. */}
-      <section className="card overflow-hidden !border-transparent bg-gradient-to-br from-accent to-[#008f6a] text-white shadow-[0_16px_36px_-16px_rgba(0,179,134,.55)]">
-        <div className="p-5 sm:p-7">
+
+      {/* Portfolio hero — clean white card: one big number, P&L inline, sparkline, key facts. */}
+      <section className="card overflow-hidden">
+        <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-white/75">
-                Current value{portfolio.pricedCount > 0 && portfolio.unpricedCount > 0 ? ` · ${portfolio.pricedCount} of ${activeHoldingsCount} priced` : ` · ${activeHoldingsCount} shares`}
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-muted">
+                Current value{portfolio.pricedCount > 0 && portfolio.unpricedCount > 0 ? ` · ${portfolio.pricedCount} of ${activeHoldingsCount} priced` : ` · ${activeHoldingsCount} share${activeHoldingsCount === 1 ? "" : "s"}`}
               </p>
-              <p className="mt-1 text-[34px] font-bold leading-none tabular-nums tracking-tight sm:text-[42px]">
+              <p className="mt-1 text-[34px] font-bold leading-none tabular-nums tracking-tight sm:text-[40px]">
                 {portfolio.pricedCount > 0 ? `₹${money(portfolio.totalCurrentValue)}` : "—"}
               </p>
-              {portfolio.pricedCount > 0 ? (
-                <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold tabular-nums">
-                  {portfolio.totalUnrealizedPnl >= 0 ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
-                  {signedMoney(portfolio.totalUnrealizedPnl)} ({portfolio.totalPnlPct >= 0 ? "+" : ""}{portfolio.totalPnlPct.toFixed(2)}%) notional
-                </p>
-              ) : (
-                <p className="mt-2.5 inline-flex rounded-full bg-white/20 px-3 py-1 text-sm font-bold">Add prices to see profit/loss</p>
-              )}
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                {portfolio.pricedCount > 0 ? (
+                  <PnlText amount={portfolio.totalUnrealizedPnl} pct={portfolio.totalPnlPct} />
+                ) : (
+                  <span className="font-medium text-muted">Add prices to see profit/loss</span>
+                )}
+                {portfolio.holdings.some((h) => h.todayPnl !== null) && (
+                  <span className="inline-flex items-center gap-1 text-muted">
+                    Today <PnlText amount={portfolio.todayPnl} />
+                  </span>
+                )}
+                {portfolio.xirrPct !== null && <span className="text-muted tabular-nums">{portfolio.xirrPct}%/yr</span>}
+              </div>
               {portfolio.unpricedCount > 0 && (
-                <p className="mt-2 text-[13px] text-white/85">{portfolio.unpricedCount} share{portfolio.unpricedCount === 1 ? "" : "s"} without a price — excluded from value &amp; P&amp;L, never estimated.</p>
+                <p className="mt-1.5 text-[12.5px] text-warn">{portfolio.unpricedCount} share{portfolio.unpricedCount === 1 ? "" : "s"} without a price — excluded, never estimated.</p>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn !border-transparent bg-white !text-[#007a5b] shadow-none hover:!bg-white/90" onClick={() => setHoldingModal({ open: true })}>
-                <Plus size={15} /> Add share
-              </button>
+            <div className="flex shrink-0 flex-wrap gap-2">
               {portfolio.holdings.length > 0 && marketStatus.connected && (
                 <button
                   type="button" disabled={pending}
-                  className="btn !border-white/40 bg-transparent !text-white shadow-none hover:!bg-white/10"
+                  className="btn btn-sm"
                   onClick={() => run(() => refreshMarketPrices(), undefined, (res) => {
                     if (!res) return;
                     toast(res.failed > 0 && res.updated === 0 ? "error" : "success",
                       res.failed > 0 ? (res.updated === 0 && res.message ? res.message : `Updated ${res.updated} price(s); ${res.failed} failed.`) : `Updated ${res.updated} market price(s).`);
                   })}
                 >
-                  <RefreshCw size={14} className={pending ? "animate-spin" : ""} /> Refresh prices
+                  <RefreshCw size={14} className={pending ? "animate-spin" : ""} /> Refresh
                 </button>
               )}
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setHoldingModal({ open: true })}>
+                <Plus size={15} /> Add share
+              </button>
             </div>
           </div>
-          <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/25 pt-4 sm:grid-cols-4">
+
+          {portfolio.pricedCount > 0 && snapshots.length >= 2 && (
+            <div className="mt-4 -mb-1">
+              <TrendArea data={snapshots.slice(-90).map((s) => ({ label: fmtDate(s.snapshotDate), value: Math.round(s.marketValue) }))} series={[{ key: "value", name: "Portfolio value" }]} height={110} />
+            </div>
+          )}
+
+          <div className="mt-5 grid grid-cols-2 border-t border-line pt-4 sm:grid-cols-4">
             {[
-              { label: "You paid", value: `₹${money(portfolio.totalInvested)}` },
-              { label: "Profit/Loss total", value: portfolio.pricedCount > 0 ? signedMoney(portfolio.totalPnl) : "—" },
-              { label: "Today profit/loss", value: portfolio.holdings.some((h) => h.todayPnl !== null) ? signedMoney(portfolio.todayPnl) : "—" },
-              { label: "Return per year", value: portfolio.xirrPct !== null ? `${portfolio.xirrPct}%` : "—" },
-            ].map((s) => (
-              <div key={s.label}>
-                <p className="text-[11.5px] font-semibold uppercase tracking-wider text-white/70">{s.label}</p>
-                <p className="mt-0.5 truncate text-[15px] font-bold tabular-nums sm:text-base">{s.value}</p>
+              { label: "Invested", value: `₹${money(portfolio.totalInvested)}`, tone: "" },
+              { label: "Total P&L", value: portfolio.pricedCount > 0 ? signedMoney(portfolio.totalPnl) : "—", tone: portfolio.pricedCount > 0 ? (portfolio.totalPnl >= 0 ? "pnl-up" : "pnl-down") : "" },
+              { label: "Realised P&L", value: signedMoney(portfolio.totalRealizedPnl), tone: portfolio.totalRealizedPnl >= 0 ? "pnl-up" : "pnl-down" },
+              { label: "Shares held", value: String(activeHoldingsCount), tone: "" },
+            ].map((s, i) => (
+              <div key={s.label} className={`px-3 py-1 ${i > 0 ? "border-l border-line/70" : ""} ${i === 2 ? "border-l-0 sm:border-l" : ""}`}>
+                <p className="text-[11.5px] font-medium uppercase tracking-wider text-muted">{s.label}</p>
+                <p className={`mt-0.5 truncate text-[15px] font-bold tabular-nums sm:text-base ${s.tone}`}>{s.value}</p>
               </div>
             ))}
           </div>
@@ -487,7 +500,7 @@ export function InvestmentsManager({
             onClick={() => setTab(t.key)}
             aria-pressed={tab === t.key}
             className={`whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition ${
-              tab === t.key ? "bg-fg text-bg" : "bg-surface text-muted ring-1 ring-line hover:text-fg"
+              tab === t.key ? "bg-accent text-accent-fg shadow-sm" : "bg-surface text-muted ring-1 ring-line hover:text-fg"
             }`}
           >
             {t.label}
@@ -497,7 +510,7 @@ export function InvestmentsManager({
 
       {/* TAB 1: HOLDINGS */}
       {tab === "holdings" && (
-        <Card title="Stock holdings">
+        <Card title="Your shares">
           <div className="mb-4 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative min-w-[180px] flex-1">
@@ -600,12 +613,12 @@ export function InvestmentsManager({
                       <thead>
                         <tr className="border-b border-line text-[11px] uppercase tracking-wide text-muted">
                           <th className="pb-2.5 font-medium">Share</th>
-                          <th className="pb-2.5 text-right font-medium" title="How many shares you own">Qty (no. of shares)</th>
-                          <th className="pb-2.5 text-right font-medium" title="Average price you paid per share">Buy price (avg)</th>
-                          <th className="pb-2.5 text-right font-medium" title="Latest price — tap to enter it">Price today</th>
-                          <th className="pb-2.5 text-right font-medium" title="Total money you paid">You paid</th>
-                          <th className="pb-2.5 text-right font-medium" title="Shares × price today">Worth today</th>
-                          <th className="pb-2.5 text-right font-medium" title="Worth today minus what you paid">Profit/Loss</th>
+                          <th className="pb-2.5 text-right font-medium" title="How many shares you own">Qty</th>
+                          <th className="pb-2.5 text-right font-medium" title="Average price you paid per share">Avg. buy</th>
+                          <th className="pb-2.5 text-right font-medium" title="Latest price — tap to enter it">LTP</th>
+                          <th className="pb-2.5 text-right font-medium" title="Total money you paid">Invested</th>
+                          <th className="pb-2.5 text-right font-medium" title="Shares × price today">Returns value</th>
+                          <th className="pb-2.5 text-right font-medium" title="Worth today minus what you paid">P&amp;L</th>
                           <th className="pb-2.5 text-right font-medium" title="Share of your total portfolio value">% of total</th>
                           <th className="pb-2.5 text-right font-medium">Actions</th>
                         </tr>
