@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Download, Trash2, Upload } from "lucide-react";
 import { changePassword, clearData, deleteAccount, loadSampleData, saveNotificationSettings, savePreferences, savePrivacy, updateProfile } from "@/actions/settings";
 import { Field, PasswordInput, Submit, formToObject, useRun, useToast } from "@/components/client-ui";
@@ -65,16 +65,16 @@ export function SettingsClient({ profile, s }: Props) {
   const toast = useToast();
   const router = useRouter();
   const [avatar, setAvatar] = useState(profile.avatar);
-  const [zones, setZones] = useState<string[]>([profile.timezone]);
-  const [n, setN] = useState({ notifyDaily: s.notifyDaily, notifyHabits: s.notifyHabits, notifyGoals: s.notifyGoals, notifyRoutine: s.notifyRoutine, notifyWeekly: s.notifyWeekly, notifyMissed: s.notifyMissed, browserNotifications: s.browserNotifications });
-  const [ai, setAi] = useState({ aiUsesData: s.aiUsesData, aiIncludesJournal: s.aiIncludesJournal });
-
-  useEffect(() => {
+  const [zones] = useState<string[]>(() => {
     try {
       const all = (Intl as unknown as { supportedValuesOf: (k: string) => string[] }).supportedValuesOf("timeZone");
-      setZones(all.includes(profile.timezone) ? all : [profile.timezone, ...all]);
-    } catch {}
-  }, [profile.timezone]);
+      return all.includes(profile.timezone) ? all : [profile.timezone, ...all];
+    } catch {
+      return [profile.timezone];
+    }
+  });
+  const [n, setN] = useState({ notifyDaily: s.notifyDaily, notifyHabits: s.notifyHabits, notifyGoals: s.notifyGoals, notifyRoutine: s.notifyRoutine, notifyWeekly: s.notifyWeekly, notifyMissed: s.notifyMissed, browserNotifications: s.browserNotifications });
+  const [ai, setAi] = useState({ aiUsesData: s.aiUsesData, aiIncludesJournal: s.aiIncludesJournal });
 
   const initials = profile.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 

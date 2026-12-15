@@ -34,40 +34,39 @@ function Timer({ tasks }: { tasks: TaskData[] }) {
   const [distractions, setDistractions] = useState(0);
   const [label, setLabel] = useState("");
   const [taskId, setTaskId] = useState("");
-  const focusMs = (m: Mode = mode) => (m === "pomodoro" ? 25 : m === "deep_work" ? 90 : custom) * 60000;
-  const [remaining, setRemaining] = useState(focusMs("pomodoro"));
+  const focusMs = useCallback((m: Mode = mode, c: number = custom) => (m === "pomodoro" ? 25 : m === "deep_work" ? 90 : c) * 60000, [mode, custom]);
+  const [remaining, setRemaining] = useState(() => 25 * 60000);
+  const [plannedMs, setPlannedMs] = useState(() => 25 * 60000);
   const endAt = useRef(0);
-  const plannedMs = useRef(focusMs());
 
   const reset = useCallback((m: Mode = mode) => {
     setStatus("idle");
     setPhase("focus");
     setRemaining(focusMs(m));
-    plannedMs.current = focusMs(m);
+    setPlannedMs(focusMs(m));
     setDistractions(0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, custom]);
+  }, [mode, focusMs]);
 
   const persist = useCallback(
     (actualMs: number, completed: boolean) => {
       const actual = Math.round(actualMs / 60000);
       if (actual < 1) return toast("error", "Sessions under a minute aren't saved.");
-      run(() => saveFocusSession({ mode, label, plannedMinutes: Math.round(plannedMs.current / 60000), actualMinutes: actual, distractions, completed, taskId }), completed ? `Session saved · ${actual} min` : `Partial session saved · ${actual} min`);
+      run(() => saveFocusSession({ mode, label, plannedMinutes: Math.round(plannedMs / 60000), actualMinutes: actual, distractions, completed, taskId }), completed ? `Session saved · ${actual} min` : `Partial session saved · ${actual} min`);
     },
-    [mode, label, distractions, taskId, run, toast],
+    [mode, label, distractions, taskId, run, toast, plannedMs],
   );
 
   const complete = useCallback(() => {
     if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification(phase === "focus" ? "Focus session complete" : "Break is over", { body: phase === "focus" ? "Nice work. Take a breather." : "Ready for the next round?" });
     if (phase === "focus") {
-      persist(plannedMs.current, true);
+      persist(plannedMs, true);
       setDistractions(0);
       if (mode === "pomodoro") {
         const next = cycle + 1;
         setCycle(next);
         const br = (next % 4 === 0 ? 15 : 5) * 60000;
         setPhase("break");
-        plannedMs.current = br;
+        setPlannedMs(br);
         setRemaining(br);
         endAt.current = Date.now() + br;
         setStatus("running");
@@ -76,12 +75,11 @@ function Timer({ tasks }: { tasks: TaskData[] }) {
       reset();
     } else {
       setPhase("focus");
-      plannedMs.current = focusMs();
+      setPlannedMs(focusMs());
       setRemaining(focusMs());
       setStatus("idle");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, mode, cycle, persist, reset]);
+  }, [phase, mode, cycle, persist, reset, plannedMs, focusMs]);
 
   useEffect(() => {
     if (status !== "running") return;
@@ -115,12 +113,12 @@ function Timer({ tasks }: { tasks: TaskData[] }) {
     setStatus("paused");
   };
   const finishEarly = () => {
-    const done = plannedMs.current - Math.max(0, endAt.current - Date.now() || remaining);
-    if (phase === "focus") persist(status === "running" ? done : plannedMs.current - remaining, false);
+    const done = plannedMs - Math.max(0, endAt.current - Date.now() || remaining);
+    if (phase === "focus") persist(status === "running" ? done : plannedMs - remaining, false);
     reset();
   };
 
-  const pct = 100 - (remaining / plannedMs.current) * 100;
+  const pct = plannedMs > 0 ? 100 - (remaining / plannedMs) * 100 : 0;
   const c = 2 * Math.PI * 88;
 
   return (
@@ -142,7 +140,7 @@ function Timer({ tasks }: { tasks: TaskData[] }) {
       </div>
       {mode === "custom" && status === "idle" && (
         <div className="mx-auto mt-4 flex max-w-[12rem] items-center gap-2">
-          <input type="number" min={1} max={600} value={custom} onChange={(e) => { const v = Math.max(1, Math.min(600, Number(e.target.value) || 1)); setCustom(v); setRemaining(v * 60000); plannedMs.current = v * 60000; }} className="input text-center" aria-label="Custom minutes" />
+          <input type="number" min={1} max={600} value={custom} onChange={(e) => { const v = Math.max(1, Math.min(600, Number(e.target.value) || 1)); setCustom(v); setRemaining(v * 60000); setPlannedMs(v * 60000); }} className="input text-center" aria-label="Custom minutes" />
           <span className="text-[12px] text-muted">min</span>
         </div>
       )}

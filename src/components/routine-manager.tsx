@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Bell, Check, ChevronDown, ChevronUp, GripVertical, Moon, Pencil, Plus, Sun, Sunrise, Sunset, Trash2, Clock } from "lucide-react";
 import { deleteItem, deleteRoutine, reorderItems, saveItem, saveRoutine, toggleItem } from "@/actions/routines";
 import { Bars } from "@/components/charts";
@@ -40,21 +40,23 @@ export function RoutineManager({
 }) {
   const { run, pending } = useRun();
   const [view, setView] = useState("routine");
-  const [order, setOrder] = useState<Record<string, string[]>>({});
+  const [orderState, setOrderState] = useState<{ sig: string; order: Record<string, string[]> }>({ sig: "", order: {} });
   const [dragId, setDragId] = useState<string | null>(null);
   const [routineModal, setRoutineModal] = useState<{ id?: string; name?: string; period?: string } | null>(null);
   const [itemModal, setItemModal] = useState<{ routineId: string; item?: ItemData } | null>(null);
   const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
 
   const sig = routines.map((r) => r.items.map((i) => i.id).join(",")).join("|");
-  useEffect(() => setOrder({}), [sig]);
+  // Local drag order is only valid for the exact item set it was created
+  // against; derived during render instead of resetting state in an effect.
+  const order = orderState.sig === sig ? orderState.order : {};
 
   const ordered = (r: RoutineData) => {
     const o = order[r.id];
     return o ? [...r.items].sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id)) : r.items;
   };
   const move = (r: RoutineData, ids: string[]) => {
-    setOrder((o) => ({ ...o, [r.id]: ids }));
+    setOrderState((prev) => ({ sig, order: { ...(prev.sig === sig ? prev.order : {}), [r.id]: ids } }));
     run(() => reorderItems({ routineId: r.id, ids }));
   };
   const drop = (r: RoutineData, targetId: string) => {

@@ -144,16 +144,16 @@ export function CashFlowManager({
       byDate.set(e.entryDate, cur);
     }
     const sorted = Array.from(byDate.entries()).sort(([a], [b]) => a.localeCompare(b));
-    let running = 0;
-    return sorted.map(([date, v]) => {
-      running += v.income - v.expense;
-      return {
-        label: fmtDate(date, { month: "short", day: "numeric" }),
-        income: Math.round(v.income),
-        expense: Math.round(v.expense),
-        net: Math.round(running),
-      };
-    });
+    const cumulative = sorted.reduce<number[]>((acc, [, v]) => {
+      const prev = acc.length > 0 ? acc[acc.length - 1] : 0;
+      return [...acc, prev + v.income - v.expense];
+    }, []);
+    return sorted.map(([date, v], i) => ({
+      label: fmtDate(date, { month: "short", day: "numeric" }),
+      income: Math.round(v.income),
+      expense: Math.round(v.expense),
+      net: Math.round(cumulative[i]),
+    }));
   }, [periodEntries]);
 
   // Category breakdown (for selected period expenses)

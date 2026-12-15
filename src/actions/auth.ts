@@ -96,8 +96,16 @@ export async function forgotPassword(input: unknown): Promise<Res<{ link: string
     if (!p) return { ok: true, data: { link: null } };
     const token = randomToken();
     await db.insert(passwordResetTokens).values({ userId: p.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 3600000) });
-    // No email provider is configured in this deployment, so the one-time link is returned to the UI.
-    return { ok: true, data: { link: `/reset-password?token=${token}` } };
+    const link = `/reset-password?token=${token}`;
+    // No email provider is configured in this deployment, so in development the
+    // one-time link is returned to the UI. In production it must NEVER be
+    // returned to the unauthenticated caller (that would let anyone reset any
+    // account); it is only written to the server log for the operator.
+    if (process.env.NODE_ENV === "production") {
+      console.error(`[password-reset] link for ${d.email}: ${link} (valid 1 hour; wire an email provider to deliver it)`);
+      return { ok: true, data: { link: null } };
+    }
+    return { ok: true, data: { link } };
   } catch (e) {
     console.error("[forgotPassword]", e);
     return { ok: false, error: msg(e) };

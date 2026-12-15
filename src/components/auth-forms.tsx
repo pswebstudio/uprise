@@ -137,7 +137,9 @@ export function ForgotForm() {
               <Copy size={12} /> Copy
             </button>
           </div>
-        ) : null}
+        ) : (
+          <p className="text-muted">Check your inbox for the reset link (it expires in 1 hour).</p>
+        )}
       </div>
     );
   return (
