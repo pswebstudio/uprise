@@ -39,6 +39,8 @@ export const profiles = pgTable("profiles", {
   totpEnabled: boolean("totp_enabled").notNull().default(false),
   totpBackupHashes: text("totp_backup_hashes").array().notNull().default([]),
   onboardingCompletedAt: ts("onboarding_completed_at"),
+  planTier: text("plan_tier").notNull().default("free"), // free | pro
+  proExpiresAt: ts("pro_expires_at"),
   createdAt: createdAt(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
