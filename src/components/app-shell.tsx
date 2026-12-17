@@ -249,7 +249,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
     <div className="min-h-screen">
       <div className="min-w-0">
         <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
-          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <div className="flex h-16 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-6">
               <Link href="/dashboard" className="flex shrink-0 items-center gap-2.5">
                 <Image src="/icon.png" alt="" width={30} height={30} priority className="size-8 rounded-lg object-contain" />
@@ -303,7 +303,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1080px] min-w-0 px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:pb-12">{children}</main>
+        <main className="w-full min-w-0 px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-12">{children}</main>
       </div>
 
       {/* Mobile bottom tab bar — Groww style */}
