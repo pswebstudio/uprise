@@ -117,74 +117,42 @@ export default async function DashboardPage() {
   const firstName = user.fullName.split(" ")[0];
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <div>
-        <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-3xl">
-          {greeting(hour)}, {firstName}
-        </h1>
-        <p className="mt-1 text-sm text-muted">{fmtLong(today)}</p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-[26px]">
+            {greeting(hour)}, {firstName}
+          </h1>
+          <p className="mt-0.5 text-sm text-muted">{fmtLong(today)}</p>
+        </div>
+        <div className="flex items-center gap-2 text-xs font-semibold">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 tabular-nums">
+            <Flame size={14} className="text-accent" /> {streak.current} day streak
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 tabular-nums">
+            Today {pct}%
+          </span>
+        </div>
       </div>
 
-      {/* ── Net worth hero: shares + funds + cash saved, one number ── */}
-      <section className="card relative overflow-hidden !border-transparent bg-gradient-to-br from-accent via-[#00a67c] to-[#008260] text-white shadow-[0_18px_40px_-16px_rgba(0,179,134,.55)]">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" aria-hidden />
-        <div className="p-5 sm:p-7">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-[13px] font-semibold uppercase tracking-wider text-white/75">Your total money</p>
-              <p className="mt-1 text-[34px] font-bold leading-none tabular-nums tracking-tight sm:text-[42px]">
-                {hasMoney ? `₹${money(netWorth)}` : "—"}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold tabular-nums" title="Current streak of active days">
-                  <Flame size={14} /> {streak.current} day streak
-                </span>
-                {portfolio.pricedCount > 0 && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold tabular-nums">
-                    {up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                    Shares {signed(portfolio.totalUnrealizedPnl)}
-                  </span>
-                )}
+      {/* ── Groww-style 2-column layout: main left + investments/tools right ── */}
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
+        <div className="min-w-0 space-y-6">
+          {/* ── Goal progress ── */}
+          {goalBar ? (
+            <Link href={goalBar.href} className="card card-interactive block p-5">
+              <div className="flex items-center justify-between gap-3">
+                <p className="inline-flex min-w-0 items-center gap-2 text-sm font-bold"><Target size={16} className="shrink-0 text-accent" /><span className="truncate">{goalBar.label}</span></p>
+                <span className="shrink-0 text-xs font-bold tabular-nums text-accent">{goalBar.pct}% done</span>
               </div>
-              {!hasMoney && <p className="mt-2 text-[13px] text-white/85">Add a share, a fund, or cash in/out — your total money will appear here.</p>}
-              {unpricedTotal > 0 && (
-                <p className="mt-2 text-[13px] text-white/85">{unpricedTotal} holding{unpricedTotal === 1 ? "" : "s"} without a price — add prices to include {unpricedTotal === 1 ? "it" : "them"} here.</p>
-              )}
-            </div>
-            <Link href="/investments" className="btn !border-transparent bg-white !text-[#007a5b] shadow-none hover:!bg-white/90">Open Portfolio</Link>
-          </div>
-          <div className="mt-6 grid grid-cols-3 gap-3 border-t border-white/25 pt-4 text-center sm:text-left">
-            <div>
-              <p className="text-[11.5px] font-semibold uppercase tracking-wider text-white/70">Shares</p>
-              <p className="mt-0.5 truncate text-lg font-bold tabular-nums">{portfolio.pricedCount > 0 ? `₹${money(sharesValue)}` : "—"}</p>
-            </div>
-            <div>
-              <p className="text-[11.5px] font-semibold uppercase tracking-wider text-white/70">Funds</p>
-              <p className="mt-0.5 truncate text-lg font-bold tabular-nums">{mf.pricedCount > 0 ? `₹${money(mfValue)}` : "—"}</p>
-            </div>
-            <div>
-              <p className="text-[11.5px] font-semibold uppercase tracking-wider text-white/70">Cash saved</p>
-              <p className="mt-0.5 truncate text-lg font-bold tabular-nums">{cashRows.length > 0 ? `₹${money(cashSaved)}` : "—"}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Goal progress ── */}
-      {goalBar ? (
-        <Link href={goalBar.href} className="card card-interactive block p-5 sm:px-6">
-          <div className="flex items-center justify-between gap-3">
-            <p className="inline-flex min-w-0 items-center gap-2 font-bold"><Target size={17} className="shrink-0 text-accent" /><span className="truncate">{goalBar.label}</span></p>
-            <span className="shrink-0 text-sm font-bold tabular-nums text-accent">{goalBar.pct}% done</span>
-          </div>
-          <Progress value={goalBar.pct} className="mt-3" />
-          <p className="mt-2 text-[13px] text-muted tabular-nums">
-            {goalBar.current !== null && goalBar.target !== null
-              ? `₹${money(goalBar.current)} of ₹${money(goalBar.target)}${goalBar.current < goalBar.target ? ` · ₹${money(goalBar.target - goalBar.current)} to go` : " · goal reached!"}`
-              : "Tap to see your goal and next steps."}
-          </p>
-        </Link>
-      ) : (
+              <Progress value={goalBar.pct} className="mt-3" />
+              <p className="mt-2 text-xs text-muted tabular-nums">
+                {goalBar.current !== null && goalBar.target !== null
+                  ? `₹${money(goalBar.current)} of ₹${money(goalBar.target)}${goalBar.current < goalBar.target ? ` · ₹${money(goalBar.target - goalBar.current)} to go` : " · goal reached!"}`
+                  : "Tap to see your goal and next steps."}
+              </p>
+            </Link>
+          ) : (
         <Link href="/goals" className="card flex items-center gap-4 p-5 transition hover:!border-accent/50 sm:px-6">
           <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent"><Target size={20} /></span>
           <span className="min-w-0 flex-1">
@@ -299,6 +267,73 @@ export default async function DashboardPage() {
             <p className="border-t border-line pt-1.5 text-[13px] text-muted">Today: <span className="font-semibold text-fg tabular-nums">{signed(todayIn - todayOut)}</span></p>
           </div>
         </Card>
+      </div>
+        </div>
+
+        {/* ── Right column: Your investments + Products & Tools (Groww style) ── */}
+        <aside className="space-y-6 lg:sticky lg:top-20">
+          <div>
+            <h2 className="mb-3 text-base font-bold tracking-tight">Your investments</h2>
+            <div className="card p-5">
+              <p className="text-xs font-medium text-muted">Current</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight">
+                {hasMoney ? `₹${money(netWorth)}` : "—"}
+              </p>
+              <div className="mt-4 space-y-2.5 border-t border-line pt-4 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted">Shares</span>
+                  <span className="font-semibold tabular-nums">{portfolio.pricedCount > 0 ? `₹${money(sharesValue)}` : "—"}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted">Mutual Funds</span>
+                  <span className="font-semibold tabular-nums">{mf.pricedCount > 0 ? `₹${money(mfValue)}` : "—"}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted">Cash saved</span>
+                  <span className="font-semibold tabular-nums">{cashRows.length > 0 ? `₹${money(cashSaved)}` : "—"}</span>
+                </div>
+                {portfolio.pricedCount > 0 && (
+                  <div className="flex items-center justify-between border-t border-line pt-2.5">
+                    <span className="text-muted">Total returns</span>
+                    <span className={`font-semibold tabular-nums ${up ? "pnl-up" : "pnl-down"}`}>
+                      {signed(portfolio.totalUnrealizedPnl)}
+                    </span>
+                  </div>
+                )}
+              </div>
+              {unpricedTotal > 0 && (
+                <p className="mt-3 text-xs text-muted">
+                  {unpricedTotal} holding{unpricedTotal === 1 ? "" : "s"} without a price.
+                </p>
+              )}
+              <Link href="/investments" className="btn btn-primary mt-4 w-full">
+                Open Portfolio
+              </Link>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="mb-3 text-base font-bold tracking-tight">Products &amp; Tools</h2>
+            <div className="card divide-y divide-line overflow-hidden">
+              <Link href="/investments" className="flex items-center justify-between px-4 py-3.5 text-sm font-semibold transition hover:bg-surface2">
+                <span className="inline-flex items-center gap-3"><TrendingUp size={17} className="text-accent" />Stocks &amp; ETFs</span>
+                <span className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">{active.length}</span>
+              </Link>
+              <Link href="/mutual-funds" className="flex items-center justify-between px-4 py-3.5 text-sm font-semibold transition hover:bg-surface2">
+                <span className="inline-flex items-center gap-3"><PieChart size={17} className="text-accent" />Mutual Funds</span>
+                <span className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">{mfActive.length}</span>
+              </Link>
+              <Link href="/cash-flow" className="flex items-center justify-between px-4 py-3.5 text-sm font-semibold transition hover:bg-surface2">
+                <span className="inline-flex items-center gap-3"><Plus size={17} className="text-accent" />Cash Flow</span>
+                <ArrowRight size={15} className="text-muted" />
+              </Link>
+              <Link href="/habits" className="flex items-center justify-between px-4 py-3.5 text-sm font-semibold transition hover:bg-surface2">
+                <span className="inline-flex items-center gap-3"><Flame size={17} className="text-accent" />Daily Habits</span>
+                <ArrowRight size={15} className="text-muted" />
+              </Link>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );
