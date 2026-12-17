@@ -126,7 +126,8 @@ export default async function DashboardPage() {
       </div>
 
       {/* ── Net worth hero: shares + funds + cash saved, one number ── */}
-      <section className="card overflow-hidden !border-transparent bg-gradient-to-br from-accent to-[#008f6a] text-white shadow-[0_16px_36px_-16px_rgba(0,179,134,.55)]">
+      <section className="card relative overflow-hidden !border-transparent bg-gradient-to-br from-accent via-[#00a67c] to-[#008260] text-white shadow-[0_18px_40px_-16px_rgba(0,179,134,.55)]">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" aria-hidden />
         <div className="p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -169,9 +170,29 @@ export default async function DashboardPage() {
         </div>
       </section>
 
+      {/* ── Groww-style Quick Actions ── */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <Link href="/investments" className="card card-interactive flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><TrendingUp size={16} /></span>
+          <span className="truncate">Stocks &amp; ETFs</span>
+        </Link>
+        <Link href="/mutual-funds" className="card card-interactive flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><PieChart size={16} /></span>
+          <span className="truncate">Mutual Funds</span>
+        </Link>
+        <Link href="/cash-flow" className="card card-interactive flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><Plus size={16} /></span>
+          <span className="truncate">Add Cash Flow</span>
+        </Link>
+        <Link href="/habits" className="card card-interactive flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><Flame size={16} /></span>
+          <span className="truncate">Daily Habits</span>
+        </Link>
+      </div>
+
       {/* ── Goal progress ── */}
       {goalBar ? (
-        <Link href={goalBar.href} className="card block p-5 transition hover:!border-accent/50 sm:px-6">
+        <Link href={goalBar.href} className="card card-interactive block p-5 sm:px-6">
           <div className="flex items-center justify-between gap-3">
             <p className="inline-flex min-w-0 items-center gap-2 font-bold"><Target size={17} className="shrink-0 text-accent" /><span className="truncate">{goalBar.label}</span></p>
             <span className="shrink-0 text-sm font-bold tabular-nums text-accent">{goalBar.pct}% done</span>
