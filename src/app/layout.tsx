@@ -1,9 +1,17 @@
 
 import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { ToastProvider } from "@/components/client-ui";
 import "./globals.css";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
@@ -49,7 +57,7 @@ export default async function RootLayout({
     (await cookies()).get("hp_theme")?.value === "dark" ? "dark" : "light";
 
   return (
-    <html lang="en" data-theme={theme} suppressHydrationWarning>
+    <html lang="en" data-theme={theme} className={plusJakarta.variable} suppressHydrationWarning>
       <body className="min-h-screen antialiased">
         <ToastProvider>{children}</ToastProvider>
       </body>

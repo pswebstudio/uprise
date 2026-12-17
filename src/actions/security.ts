@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { profiles, sessions } from "@/db/schema";
 import { fail, guard } from "@/lib/action";
 import { getSessionInfo, hashPassword, verifyPassword } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { decryptSecret, encryptSecret, generateBackupCodes, generateTotpSecret, hashBackupCode, matchBackupCode, totpUri, verifyTotp } from "@/lib/security";
 
 const pin = z.string().regex(/^\d{4,6}$/, "PIN must be 4–6 digits");
@@ -37,6 +38,8 @@ export async function removePin(input: unknown) {
 /** Unlock the app on this device with the PIN (session cookie stays valid — no password needed). */
 export async function verifyPin(input: unknown) {
   return guard(async (u) => {
+    const rl = checkRateLimit(`pin:${u.id}`, 8, 5 * 60_000);
+    if (!rl.allowed) fail(`Too many PIN attempts. Try again in ${rl.retryAfterSec}s.`);
     const d = z.object({ pin }).parse(input);
     const info = await getSessionInfo();
     if (!info || info.authLevel !== "full") fail("Your session has expired. Please sign in again.");

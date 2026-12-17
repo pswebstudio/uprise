@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { passwordResetTokens, profiles, sessions, userSettings } from "@/db/schema";
 import type { Res } from "@/lib/action";
 import { createSession, destroySession, getSessionInfo, hashPassword, randomToken, sha256, verifyPassword } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { decryptSecret, matchBackupCode, verifyTotp } from "@/lib/security";
 import { isValidTz } from "@/lib/dates";
 import { seedSampleData } from "@/lib/seed";
@@ -39,6 +40,8 @@ export async function signup(input: unknown): Promise<Res> {
 export async function login(input: unknown): Promise<Res<{ totpRequired: boolean }>> {
   try {
     const d = z.object({ email, password: z.string().min(1, "Password is required") }).parse(input);
+    const rl = checkRateLimit(`login:${d.email}`, 10, 15 * 60_000);
+    if (!rl.allowed) return { ok: false, error: `Too many sign-in attempts. Try again in ${rl.retryAfterSec}s.` };
     const [p] = await db.select().from(profiles).where(eq(profiles.email, d.email)).limit(1);
     const valid = await verifyPassword(d.password, p?.passwordHash ?? "scrypt$00$00");
     if (!p || !valid) return { ok: false, error: "Invalid email or password." };
@@ -61,6 +64,8 @@ export async function verifyLoginTotp(input: unknown): Promise<Res> {
     const d = z.object({ code: z.string().trim().min(1, "Enter the 6-digit code").max(20) }).parse(input);
     const info = await getSessionInfo();
     if (!info || info.authLevel !== "preauth") return { ok: false, error: "Your verification session has expired. Please sign in again." };
+    const rl = checkRateLimit(`totp:${info.userId}`, 6, 5 * 60_000);
+    if (!rl.allowed) return { ok: false, error: `Too many verification attempts. Try again in ${rl.retryAfterSec}s.` };
     const [p] = await db.select().from(profiles).where(eq(profiles.id, info.userId)).limit(1);
     if (!p?.totpSecretEnc) return { ok: false, error: "Two-factor authentication is not set up on this account." };
     const secret = decryptSecret(p.totpSecretEnc);
@@ -92,6 +97,8 @@ export async function logout() {
 export async function forgotPassword(input: unknown): Promise<Res<{ link: string | null }>> {
   try {
     const d = z.object({ email }).parse(input);
+    const rl = checkRateLimit(`forgot:${d.email}`, 5, 15 * 60_000);
+    if (!rl.allowed) return { ok: false, error: `Too many reset requests. Try again in ${rl.retryAfterSec}s.` };
     const [p] = await db.select({ id: profiles.id }).from(profiles).where(eq(profiles.email, d.email)).limit(1);
     if (!p) return { ok: true, data: { link: null } };
     const token = randomToken();

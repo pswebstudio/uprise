@@ -11,7 +11,8 @@ export async function GET(request: Request) {
     return Response.redirect(new URL("/login?error=google_not_configured", request.url));
   }
   const state = crypto.randomBytes(24).toString("base64url");
-  (await cookies()).set("hp_oauth_state", state, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600 });
+  const secure = process.env.NODE_ENV === "production" && !request.url.startsWith("http://localhost") && !request.url.startsWith("http://127.0.0.1");
+  (await cookies()).set("hp_oauth_state", state, { httpOnly: true, sameSite: "lax", secure, path: "/", maxAge: 600 });
   const redirectUri = new URL("/api/auth/google/callback", request.url).toString();
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.searchParams.set("client_id", clientId);
