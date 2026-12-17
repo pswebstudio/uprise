@@ -140,4 +140,6 @@ h1, h2, h3, h4, h5, h6, .section-title {
 .fade-in { animation: fade-in .22s ease-out; }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
 .sheet-up { animation: sheet-up .25s ease-out; }
-@media (prefers-reduced-motion: reduce) { .fade-in, .sheet-up { animation: none; } }
+@keyframes drawer-in { from { transform: translateX(48px); opacity: .5; } to { transform: none; opacity: 1; } }
+.drawer-in { animation: drawer-in .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fade-in, .sheet-up, .drawer-in { animation: none; } }

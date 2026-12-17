@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3, Bell, BookMarked, BookOpen, Calculator, CalendarCheck2, CalendarClock, CalendarDays,
-  Check, Compass, Crown, GitBranch, Home, Lightbulb, LogOut, Menu, Moon, PieChart, Repeat, Search, Settings,
+  Check, ChevronDown, Compass, Crown, GitBranch, Home, Lightbulb, LogOut, Menu, Moon, PieChart, Repeat, Search, Settings,
   ShieldBan, ShieldCheck, Sparkles, Sun, Target, Timer, TrendingUp, Trophy, Wallet, X,
   type LucideIcon,
 } from "lucide-react";
@@ -137,6 +137,142 @@ function BellButton({ browser }: { browser: boolean }) {
                 </span>
               </Link>
             ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SEARCHABLE: NavItem[] = [...ALL_ITEMS, { href: "/pricing", label: "Plans & Pricing", icon: Crown }];
+
+function SearchBar() {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [idx, setIdx] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  const results = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    if (!term) return PRIMARY;
+    return SEARCHABLE.filter((n) => n.label.toLowerCase().includes(term)).slice(0, 8);
+  }, [q]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); inputRef.current?.focus(); inputRef.current?.select(); }
+    };
+    const onDoc = (e: MouseEvent) => { if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDoc);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDoc); };
+  }, []);
+
+  const go = (href: string) => { setOpen(false); setQ(""); setIdx(0); router.push(href); };
+
+  return (
+    <div ref={wrapRef} className="relative hidden min-w-0 flex-1 max-w-xl md:block">
+      <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+      <input
+        ref={inputRef}
+        value={q}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); setIdx(0); }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setIdx((i) => Math.min(i + 1, results.length - 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
+          else if (e.key === "Enter" && results[idx]) go(results[idx].href);
+          else if (e.key === "Escape") { setOpen(false); inputRef.current?.blur(); }
+        }}
+        placeholder="Search Uprise — try ‘Portfolio’ or ‘Habits’"
+        className="input !min-h-11 !rounded-full !bg-surface2/70 !pl-10 !pr-16 text-sm"
+        aria-label="Search Uprise"
+        role="combobox" aria-expanded={open} aria-controls="uprise-search-results"
+      />
+      {q ? (
+        <button type="button" onClick={() => { setQ(""); inputRef.current?.focus(); }} className="absolute right-3 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-surface hover:text-fg" aria-label="Clear search"><X size={13} /></button>
+      ) : (
+        <kbd className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md border border-line bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-muted">Ctrl+K</kbd>
+      )}
+      {open && (
+        <div id="uprise-search-results" className="card fade-in absolute inset-x-0 top-12 z-50 overflow-hidden shadow-2xl">
+          <p className="px-4 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-muted">{q.trim() ? "Pages" : "Popular"}</p>
+          <div className="max-h-80 overflow-y-auto pb-2" role="listbox">
+            {results.length === 0 && <p className="px-4 py-4 text-sm text-muted">No page matches “{q}”.</p>}
+            {results.map((n, i) => (
+              <button key={n.href} type="button" role="option" aria-selected={i === idx}
+                onMouseEnter={() => setIdx(i)} onClick={() => go(n.href)}
+                className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-medium ${i === idx ? "bg-accent-soft text-accent" : "text-fg/85 hover:bg-surface2"}`}>
+                <n.icon size={17} />{n.label}
+                {i === idx && <span className="ml-auto text-[11px] text-muted">↵</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type ShellUser = { name: string; email: string; avatar: string | null };
+
+function AvatarMenu({ user, initials, mode, onToggleTheme }: { user: ShellUser; initials: string; mode: "dark" | "light"; onToggleTheme: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const path = usePathname();
+  const [prevPath, setPrevPath] = useState(path);
+  if (prevPath !== path) { setPrevPath(path); setOpen(false); }
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
+  }, []);
+
+  const item = "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-fg/85 transition hover:bg-surface2";
+
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={`Account menu for ${user.name}`}
+        className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1.5 transition hover:bg-surface2 lg:pr-2.5">
+        {user.avatar ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={user.avatar} alt="" className="size-8 rounded-full object-cover" />
+        ) : (
+          <span className="grid size-8 place-items-center rounded-full bg-accent-soft text-[11px] font-bold text-accent">{initials}</span>
+        )}
+        <span className="hidden max-w-32 truncate text-left text-sm font-semibold leading-tight xl:block">{user.name}</span>
+        <ChevronDown size={15} className={`hidden text-muted transition-transform lg:block ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="card fade-in absolute right-0 top-12 z-50 w-72 shadow-2xl" role="menu">
+          <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
+            {user.avatar ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.avatar} alt="" className="size-10 rounded-full object-cover" />
+            ) : (
+              <span className="grid size-10 place-items-center rounded-full bg-accent-soft text-[13px] font-bold text-accent">{initials}</span>
+            )}
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{user.name}</span>
+              <span className="block truncate text-xs text-muted">{user.email}</span>
+            </span>
+          </div>
+          <div className="p-2">
+            <Link href="/settings" className={item} role="menuitem"><Settings size={16} />Settings</Link>
+            <Link href="/pricing" className={item} role="menuitem"><Crown size={16} />Plans &amp; Pricing<span className="chip chip-accent ml-auto">Pro</span></Link>
+            <button type="button" onClick={onToggleTheme} className={`${item} w-full text-left`} role="menuitem">
+              {mode === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+              {mode === "dark" ? "Light mode" : "Dark mode"}
+            </button>
+          </div>
+          <div className="border-t border-line p-2">
+            <form action={logout}>
+              <button type="submit" className="btn btn-ghost w-full !justify-start text-danger" role="menuitem"><LogOut size={16} />Sign out</button>
+            </form>
           </div>
         </div>
       )}
@@ -283,23 +419,19 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
                 </button>
               </nav>
             </div>
-            <div className="flex items-center gap-1">
-              <Link href="/pricing" className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-soft sm:inline-flex">
-                <Crown size={14} />Pro
+            {/* Right side (Groww-desktop style): search, Pro, theme, notifications, account */}
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2">
+              <SearchBar />
+              <button type="button" onClick={() => setMoreOpen(true)} className="btn btn-ghost btn-icon md:hidden" aria-label="Search Uprise"><Search size={19} /></button>
+              <Link href="/pricing" className="hidden items-center gap-1.5 rounded-full bg-accent-soft px-3.5 py-2 text-[13px] font-bold text-accent transition hover:brightness-95 lg:inline-flex">
+                <Crown size={15} />Go Pro
               </Link>
-              <button className="btn btn-ghost btn-icon" onClick={toggle} aria-label="Toggle theme" title={mode === "dark" ? "Switch to light" : "Switch to dark"}>
-              {mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <BellButton browser={user.browser} />
-            <Link href="/settings" className="btn btn-ghost btn-icon hidden sm:inline-flex" aria-label="Settings" title="Settings">
-              <Settings size={18} />
-            </Link>
-            <form action={logout} className="hidden lg:inline-flex">
-              <button className="btn btn-ghost btn-icon" aria-label="Sign out" title="Sign out">
-                <LogOut size={18} />
+              <button className="btn btn-ghost btn-icon hidden sm:inline-flex" onClick={toggle} aria-label="Toggle theme" title={mode === "dark" ? "Switch to light" : "Switch to dark"}>
+                {mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}
               </button>
-            </form>
-          </div>
+              <BellButton browser={user.browser} />
+              <AvatarMenu user={user} initials={initials} mode={mode} onToggleTheme={toggle} />
+            </div>
           </div>
         </header>
 
@@ -327,8 +459,8 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
       {moreOpen && (
         <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="All sections">
           <div className="absolute inset-0 bg-black/55" onClick={() => setMoreOpen(false)} />
-          <div className="sheet-up absolute inset-x-0 bottom-0 max-h-[86vh] overflow-y-auto rounded-t-3xl bg-surface px-5 pb-8 pt-4 shadow-2xl">
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />
+          <div className="sheet-up absolute inset-x-0 bottom-0 max-h-[86vh] overflow-y-auto rounded-t-3xl bg-surface px-5 pb-8 pt-4 shadow-2xl lg:drawer-in lg:inset-x-auto lg:bottom-0 lg:right-0 lg:top-0 lg:h-full lg:max-h-none lg:w-[26rem] lg:rounded-none lg:rounded-l-3xl lg:px-6 lg:pt-6">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line lg:hidden" />
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold">All sections</h2>
               <button className="btn btn-ghost btn-icon" onClick={() => setMoreOpen(false)} aria-label="Close menu"><X size={18} /></button>
@@ -336,7 +468,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
             {[...MORE_GROUPS, { title: "More", items: [{ href: "/pricing", label: "Plans", icon: Crown }, { href: "/settings", label: "Settings", icon: Settings }] }].map((group) => (
               <div key={group.title} className="mb-4">
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">{group.title}</p>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-4 gap-2 lg:grid-cols-3">
                   {group.items.map((n) => {
                     const active = isActive(path, n);
                     return (
