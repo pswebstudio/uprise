@@ -247,20 +247,59 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-line bg-surface lg:block">{sidebar}</aside>
-
-      <div className="min-w-0 lg:pl-[248px]">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-line bg-surface/90 px-4 backdrop-blur sm:px-6">
-          <Link href="/dashboard" className="flex items-center gap-2 lg:hidden">
-            <Image src="/icon.png" alt="" width={28} height={28} className="size-7 rounded-lg object-contain" />
-            <span className="font-bold tracking-tight">Uprise</span>
-          </Link>
-          <p className="hidden truncate text-[15px] font-semibold text-muted lg:block">{current?.label ?? ""}</p>
-          <div className="flex items-center gap-0.5">
-            <button className="btn btn-ghost btn-icon" onClick={toggle} aria-label="Toggle theme" title={mode === "dark" ? "Switch to light" : "Switch to dark"}>
+      <div className="min-w-0">
+        <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-6">
+              <Link href="/dashboard" className="flex shrink-0 items-center gap-2.5">
+                <Image src="/icon.png" alt="" width={30} height={30} priority className="size-8 rounded-lg object-contain" />
+                <span className="text-[17px] font-bold tracking-tight">Uprise</span>
+              </Link>
+              <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+                {PRIMARY.map((n) => {
+                  const active = isActive(path, n);
+                  return (
+                    <Link
+                      key={n.href}
+                      href={n.href}
+                      className={`flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition ${
+                        active ? "bg-accent-soft text-accent" : "text-fg/75 hover:bg-surface2 hover:text-fg"
+                      }`}
+                    >
+                      <n.icon size={16} />
+                      {n.label}
+                    </Link>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen(true)}
+                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold transition ${
+                    inMore ? "bg-accent-soft text-accent" : "text-fg/75 hover:bg-surface2 hover:text-fg"
+                  }`}
+                >
+                  <Menu size={16} />
+                  More
+                </button>
+              </nav>
+            </div>
+            <div className="flex items-center gap-1">
+              <Link href="/pricing" className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-soft sm:inline-flex">
+                <Crown size={14} />Pro
+              </Link>
+              <button className="btn btn-ghost btn-icon" onClick={toggle} aria-label="Toggle theme" title={mode === "dark" ? "Switch to light" : "Switch to dark"}>
               {mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             <BellButton browser={user.browser} />
+            <Link href="/settings" className="btn btn-ghost btn-icon hidden sm:inline-flex" aria-label="Settings" title="Settings">
+              <Settings size={18} />
+            </Link>
+            <form action={logout} className="hidden lg:inline-flex">
+              <button className="btn btn-ghost btn-icon" aria-label="Sign out" title="Sign out">
+                <LogOut size={18} />
+              </button>
+            </form>
+          </div>
           </div>
         </header>
 
@@ -286,7 +325,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
       </nav>
 
       {moreOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="All sections">
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="All sections">
           <div className="absolute inset-0 bg-black/55" onClick={() => setMoreOpen(false)} />
           <div className="sheet-up absolute inset-x-0 bottom-0 max-h-[86vh] overflow-y-auto rounded-t-3xl bg-surface px-5 pb-8 pt-4 shadow-2xl">
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />

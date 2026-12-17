@@ -170,26 +170,6 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      {/* ── Groww-style Quick Actions ── */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Link href="/investments" className="card card-interactive flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><TrendingUp size={16} /></span>
-          <span className="truncate">Stocks &amp; ETFs</span>
-        </Link>
-        <Link href="/mutual-funds" className="card card-interactive flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><PieChart size={16} /></span>
-          <span className="truncate">Mutual Funds</span>
-        </Link>
-        <Link href="/cash-flow" className="card card-interactive flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><Plus size={16} /></span>
-          <span className="truncate">Add Cash Flow</span>
-        </Link>
-        <Link href="/habits" className="card card-interactive flex items-center gap-2.5 px-3.5 py-3 text-sm font-semibold">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><Flame size={16} /></span>
-          <span className="truncate">Daily Habits</span>
-        </Link>
-      </div>
-
       {/* ── Goal progress ── */}
       {goalBar ? (
         <Link href={goalBar.href} className="card card-interactive block p-5 sm:px-6">

@@ -1,15 +1,22 @@
 
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, Roboto } from "next/font/google";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { ToastProvider } from "@/components/client-ui";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-jakarta",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const roboto = Roboto({
+  subsets: ["latin"],
+  weight: ["500", "700", "900"],
+  variable: "--font-roboto",
   display: "swap",
 });
 
@@ -57,7 +64,7 @@ export default async function RootLayout({
     (await cookies()).get("hp_theme")?.value === "dark" ? "dark" : "light";
 
   return (
-    <html lang="en" data-theme={theme} className={plusJakarta.variable} suppressHydrationWarning>
+    <html lang="en" data-theme={theme} className={`${inter.variable} ${roboto.variable}`} suppressHydrationWarning>
       <body className="min-h-screen antialiased">
         <ToastProvider>{children}</ToastProvider>
       </body>
