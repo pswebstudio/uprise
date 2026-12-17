@@ -416,14 +416,14 @@ export function InvestmentsManager({
 
   return (
     <div className="space-y-6">
-      {/* Market-data status — never imply a live feed that isn't connected. */}
+      {/* Market-data status, never imply a live feed that isn't connected. */}
       <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted" role="status">
         <span className={`size-1.5 rounded-full ${marketStatus.connected ? "bg-accent" : "bg-warn"}`} aria-hidden />
         <span>{marketStatus.message}</span>
         {!marketStatus.connected && <span>· Tap a share&rsquo;s price below to enter it manually.</span>}
       </div>
 
-      {/* Portfolio hero — clean white card: one big number, P&L inline, sparkline, key facts. */}
+      {/* Portfolio hero, clean white card: one big number, P&L inline, sparkline, key facts. */}
       <section className="card overflow-hidden">
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -432,7 +432,7 @@ export function InvestmentsManager({
                 Current value{portfolio.pricedCount > 0 && portfolio.unpricedCount > 0 ? ` · ${portfolio.pricedCount} of ${activeHoldingsCount} priced` : ` · ${activeHoldingsCount} share${activeHoldingsCount === 1 ? "" : "s"}`}
               </p>
               <p className="mt-1 text-[34px] font-bold leading-none tabular-nums tracking-tight sm:text-[40px]">
-                {portfolio.pricedCount > 0 ? `₹${money(portfolio.totalCurrentValue)}` : "—"}
+                {portfolio.pricedCount > 0 ? `₹${money(portfolio.totalCurrentValue)}` : "N/A"}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 {portfolio.pricedCount > 0 ? (
@@ -451,7 +451,7 @@ export function InvestmentsManager({
                 )}
               </div>
               {portfolio.unpricedCount > 0 && (
-                <p className="mt-1.5 text-[12.5px] text-warn">{portfolio.unpricedCount} share{portfolio.unpricedCount === 1 ? "" : "s"} without a price — excluded, never estimated.</p>
+                <p className="mt-1.5 text-[12.5px] text-warn">{portfolio.unpricedCount} share{portfolio.unpricedCount === 1 ? "" : "s"} without a price, excluded, never estimated.</p>
               )}
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
@@ -483,7 +483,7 @@ export function InvestmentsManager({
           <div className="mt-5 grid grid-cols-2 border-t border-line pt-4 sm:grid-cols-4">
             {[
               { label: "Invested", value: `₹${money(portfolio.totalInvested)}`, tone: "" },
-              { label: "Total P&L", value: portfolio.pricedCount > 0 ? signedMoney(portfolio.totalPnl) : "—", tone: portfolio.pricedCount > 0 ? (portfolio.totalPnl >= 0 ? "pnl-up" : "pnl-down") : "" },
+              { label: "Total P&L", value: portfolio.pricedCount > 0 ? signedMoney(portfolio.totalPnl) : "N/A", tone: portfolio.pricedCount > 0 ? (portfolio.totalPnl >= 0 ? "pnl-up" : "pnl-down") : "" },
               { label: "Realised P&L", value: signedMoney(portfolio.totalRealizedPnl), tone: portfolio.totalRealizedPnl >= 0 ? "pnl-up" : "pnl-down" },
               { label: "Shares held", value: String(activeHoldingsCount), tone: "" },
             ].map((s, i) => (
@@ -496,7 +496,7 @@ export function InvestmentsManager({
         </div>
       </section>
 
-      {/* Tabs — pill rail, scrolls sideways on mobile */}
+      {/* Tabs, pill rail, scrolls sideways on mobile */}
       <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:px-0">
         {TABS.map((t) => (
           <button
@@ -606,7 +606,7 @@ export function InvestmentsManager({
                                 </span>
                               </>
                             ) : (
-                              <span className="block text-[12.5px] font-semibold text-warn">No price — tap to add</span>
+                              <span className="block text-[12.5px] font-semibold text-warn">No price, tap to add</span>
                             )}
                           </span>
                         </button>
@@ -620,7 +620,7 @@ export function InvestmentsManager({
                           <th className="pb-2.5 font-medium">Share</th>
                           <th className="pb-2.5 text-right font-medium" title="How many shares you own">Qty</th>
                           <th className="pb-2.5 text-right font-medium" title="Average price you paid per share">Avg. buy</th>
-                          <th className="pb-2.5 text-right font-medium" title="Latest price — tap to enter it">LTP</th>
+                          <th className="pb-2.5 text-right font-medium" title="Latest price: tap to enter it">LTP</th>
                           <th className="pb-2.5 text-right font-medium" title="Total money you paid">Invested</th>
                           <th className="pb-2.5 text-right font-medium" title="Shares × price today">Returns value</th>
                           <th className="pb-2.5 text-right font-medium" title="Worth today minus what you paid">P&amp;L</th>
@@ -706,7 +706,7 @@ export function InvestmentsManager({
                                 )}
                               </td>
                               <td className="py-3 text-right tabular-nums">₹{money(h.investedAmount)}</td>
-                              <td className="py-3 text-right font-medium tabular-nums">{h.currentValue !== null ? `₹${money(h.currentValue)}` : "—"}</td>
+                              <td className="py-3 text-right font-medium tabular-nums">{h.currentValue !== null ? `₹${money(h.currentValue)}` : "N/A"}</td>
                               <td className={`py-3 text-right font-medium tabular-nums ${gain ? "text-accent" : "text-danger"}`}>
                                 {h.unrealizedPnl !== null && h.unrealizedPnlPct !== null ? (
                                   <>
@@ -717,7 +717,7 @@ export function InvestmentsManager({
                                     </div>
                                   </>
                                 ) : (
-                                  <span className="text-muted">—</span>
+                                  <span className="text-muted">N/A</span>
                                 )}
                               </td>
                               <td className="py-3 text-right tabular-nums text-muted">{h.allocationPct}%</td>
@@ -766,7 +766,7 @@ export function InvestmentsManager({
             <Stat label="Realized losses" value={`-₹${money(Math.abs(portfolio.txIntel.realizedLosses))}`} sub={`Charges ₹${money(portfolio.txIntel.totalCharges)}`} icon={TrendingDown} tone="danger" />
             <Stat
               label="Best / Worst trade"
-              value={portfolio.txIntel.bestTrade ? `${portfolio.txIntel.bestTrade.symbol} (${signedMoney(portfolio.txIntel.bestTrade.pnl)})` : "—"}
+              value={portfolio.txIntel.bestTrade ? `${portfolio.txIntel.bestTrade.symbol} (${signedMoney(portfolio.txIntel.bestTrade.pnl)})` : "N/A"}
               sub={portfolio.txIntel.worstTrade ? `Worst: ${portfolio.txIntel.worstTrade.symbol} (${signedMoney(portfolio.txIntel.worstTrade.pnl)})` : "No completed sells yet"}
               icon={IndianRupee}
             />
@@ -803,7 +803,7 @@ export function InvestmentsManager({
                   <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="flex items-center gap-3">
                       <ShareLogo symbol={t.symbol} companyName={t.companyName} />
-                      <span className={`chip uppercase ${t.type === "buy" || t.type === "dividend" ? "text-accent" : t.type === "sell" ? "text-warn" : "text-info"}`}>
+                      <span className={`chip uppercase ${t.type === "buy" || t.type === "dividend" ? "chip-up" : t.type === "sell" ? "chip-down" : "chip-info"}`}>
                         {t.type}
                       </span>
                       <div>
@@ -993,7 +993,7 @@ export function InvestmentsManager({
           <div className="grid gap-6 md:grid-cols-2">
             <Card title="Best performing stocks">
               {bestPerformers.length === 0 ? (
-                <p className="text-[13px] text-muted">No priced holdings yet — add a price to any share to rank performance.</p>
+                <p className="text-[13px] text-muted">No priced holdings yet, add a price to any share to rank performance.</p>
               ) : (
                 <ul className="space-y-2 text-[13px]">
                   {bestPerformers.map((h) => (
@@ -1010,7 +1010,7 @@ export function InvestmentsManager({
             </Card>
             <Card title="Worst performing stocks">
               {worstPerformers.length === 0 ? (
-                <p className="text-[13px] text-muted">No priced holdings yet — add a price to any share to rank performance.</p>
+                <p className="text-[13px] text-muted">No priced holdings yet, add a price to any share to rank performance.</p>
               ) : (
                 <ul className="space-y-2 text-[13px]">
                   {worstPerformers.map((h) => (
@@ -1401,11 +1401,11 @@ export function InvestmentsManager({
             </div>
           )}
           <Field
-            label="Current Price (₹) — manual"
+            label="Current Price (₹): manual"
             hint={
               holdingModal.edit?.marketPriceUpdatedAt
                 ? `Last updated ${new Date(holdingModal.edit.marketPriceUpdatedAt).toLocaleString("en-IN")}${holdingModal.edit.marketPriceSource ? ` · ${holdingModal.edit.marketPriceSource}` : ""}. Leave empty to clear the price (P&L will show as unavailable).`
-                : "No live feed is connected — enter the latest price you know. Leave empty if unknown."
+                : "No live feed is connected, enter the latest price you know. Leave empty if unknown."
             }
           >
             <input name="currentPrice" type="number" step="0.01" min="0" defaultValue={holdingModal.edit?.currentPrice ?? ""} className="input" />
@@ -1432,7 +1432,7 @@ export function InvestmentsManager({
             <select name="holdingId" defaultValue={txModal.holdingId ?? portfolio.holdings[0]?.id} className="input" required>
               {portfolio.holdings.map((h) => (
                 <option key={h.id} value={h.id}>
-                  {h.symbol} — {h.companyName} ({h.quantityHeld} held)
+                  {h.symbol}, {h.companyName} ({h.quantityHeld} held)
                 </option>
               ))}
             </select>

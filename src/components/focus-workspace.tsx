@@ -183,7 +183,7 @@ function Timer({ tasks }: { tasks: TaskData[] }) {
       <div className="mt-4 flex items-center justify-between rounded-lg bg-surface2 px-3.5 py-2.5">
         <div className="text-[12.5px]">
           <span className="font-medium">Distractions:</span> <span className="tabular-nums">{distractions}</span>
-          <span className="ml-2 text-muted">Log each urge to switch tasks — awareness beats willpower.</span>
+          <span className="ml-2 text-muted">Log each urge to switch tasks, awareness beats willpower.</span>
         </div>
         <button className="btn btn-sm" disabled={status !== "running" || phase !== "focus"} onClick={() => setDistractions((d) => d + 1)}>
           <Zap size={12} /> +1

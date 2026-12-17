@@ -102,7 +102,7 @@ export async function deleteAccount(input: unknown) {
     }).parse(input);
     const [p] = await db.select().from(profiles).where(eq(profiles.id, u.id)).limit(1);
     if (!p) fail("Account not found.");
-    // Google-only accounts have no usable password — confirm by typing DELETE instead.
+    // Google-only accounts have no usable password, confirm by typing DELETE instead.
     const byPassword = d.password.length > 0 && (await verifyPassword(d.password, p.passwordHash));
     const byConfirm = d.confirm.trim().toUpperCase() === "DELETE";
     if (!byPassword && !(p.authProvider === "google" && byConfirm)) {

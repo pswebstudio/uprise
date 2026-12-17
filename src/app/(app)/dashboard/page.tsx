@@ -157,7 +157,7 @@ export default async function DashboardPage() {
           <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent"><Target size={20} /></span>
           <span className="min-w-0 flex-1">
             <span className="block font-bold">Set a money goal</span>
-            <span className="block text-sm text-muted">e.g. “Grow my investments to ₹5 lakh” — then watch this bar move every day.</span>
+            <span className="block text-sm text-muted">e.g. “Grow my investments to ₹5 lakh”, then watch this bar move every day.</span>
           </span>
           <ArrowRight size={18} className="shrink-0 text-accent" />
         </Link>
@@ -187,7 +187,7 @@ export default async function DashboardPage() {
           <span className="block font-bold">Mutual Funds</span>
           <span className="block text-sm text-muted">
             {mfActive.length === 0
-              ? "No funds yet — tap to add your first fund."
+              ? "No funds yet, tap to add your first fund."
               : mf.pricedCount > 0
                 ? `Worth ₹${money(mf.totalCurrentValue)} · paid ₹${money(mf.totalInvested)} · ${signed(mf.totalUnrealizedPnl)}`
                 : `Paid ₹${money(mf.totalInvested)} · add NAVs to see profit/loss`}
@@ -202,7 +202,7 @@ export default async function DashboardPage() {
           <TrendArea data={nwSeries} series={[{ key: "total", name: "Total money (₹)" }]} height={190} unit="" />
         ) : (
           <p className="text-sm text-muted">
-            Your growth line will appear here after a few days. Add prices regularly and check back — from tomorrow, each day adds a point.
+            Your growth line will appear here after a few days. Add prices regularly and check back, from tomorrow, each day adds a point.
             {cashRows.length > 0 ? " Tip: add a cash entry today to start the line." : " Tip: add a share, fund, or cash entry to start the line."}
           </p>
         )}
@@ -277,20 +277,20 @@ export default async function DashboardPage() {
             <div className="card p-5">
               <p className="text-xs font-medium text-muted">Current</p>
               <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight">
-                {hasMoney ? `₹${money(netWorth)}` : "—"}
+                {hasMoney ? `₹${money(netWorth)}` : "N/A"}
               </p>
               <div className="mt-4 space-y-2.5 border-t border-line pt-4 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-muted">Shares</span>
-                  <span className="font-semibold tabular-nums">{portfolio.pricedCount > 0 ? `₹${money(sharesValue)}` : "—"}</span>
+                  <span className="font-semibold tabular-nums">{portfolio.pricedCount > 0 ? `₹${money(sharesValue)}` : "N/A"}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted">Mutual Funds</span>
-                  <span className="font-semibold tabular-nums">{mf.pricedCount > 0 ? `₹${money(mfValue)}` : "—"}</span>
+                  <span className="font-semibold tabular-nums">{mf.pricedCount > 0 ? `₹${money(mfValue)}` : "N/A"}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted">Cash saved</span>
-                  <span className="font-semibold tabular-nums">{cashRows.length > 0 ? `₹${money(cashSaved)}` : "—"}</span>
+                  <span className="font-semibold tabular-nums">{cashRows.length > 0 ? `₹${money(cashSaved)}` : "N/A"}</span>
                 </div>
                 {portfolio.pricedCount > 0 && (
                   <div className="flex items-center justify-between border-t border-line pt-2.5">

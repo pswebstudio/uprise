@@ -114,7 +114,7 @@ export function WeeklyReviewClient({
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Stat
               label="Habit completion"
-              value={active.summary.habitPct !== null ? `${active.summary.habitPct}%` : "—"}
+              value={active.summary.habitPct !== null ? `${active.summary.habitPct}%` : "N/A"}
               sub={
                 prev && active.summary.habitPct !== null && prev.summary.habitPct !== null ? (
                   <Delta current={active.summary.habitPct} previous={prev.summary.habitPct} suffix="%" />
@@ -242,7 +242,7 @@ export function WeeklyReviewClient({
                       )}
                       <span className={p.completed ? "line-through text-muted" : ""}>{p.title}</span>
                     </span>
-                    <span className="chip text-muted">{p.source}</span>
+                    <span className="chip chip-muted">{p.source}</span>
                   </button>
                 ))}
               </div>

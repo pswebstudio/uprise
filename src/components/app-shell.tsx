@@ -186,7 +186,7 @@ function SearchBar() {
           else if (e.key === "Enter" && results[idx]) go(results[idx].href);
           else if (e.key === "Escape") { setOpen(false); inputRef.current?.blur(); }
         }}
-        placeholder="Search Uprise — try ‘Portfolio’ or ‘Habits’"
+        placeholder="Search Uprise: try ‘Portfolio’ or ‘Habits’"
         className="input !min-h-11 !rounded-full !bg-surface2/70 !pl-10 !pr-16 text-sm"
         aria-label="Search Uprise"
         role="combobox" aria-expanded={open} aria-controls="uprise-search-results"
@@ -283,11 +283,9 @@ function AvatarMenu({ user, initials, mode, onToggleTheme }: { user: ShellUser; 
 export function AppShell({ user, theme, children }: { user: { name: string; email: string; avatar: string | null; browser: boolean }; theme: "dark" | "light"; children: ReactNode }) {
   const path = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [showAll, setShowAll] = useState(false);
   const [mode, setMode] = useState(theme);
   const [prevPath, setPrevPath] = useState(path);
-  if (prevPath !== path) { setPrevPath(path); setMoreOpen(false); setQuery(""); }
+  if (prevPath !== path) { setPrevPath(path); setMoreOpen(false); }
 
   const toggle = () => {
     const next = mode === "dark" ? "light" : "dark";
@@ -298,10 +296,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
   };
 
   const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
-  const q = query.trim().toLowerCase();
-  const filteredMore = ALL_ITEMS.filter((n) => !PRIMARY.some((p) => p.href === n.href)).filter((n) => !q || n.label.toLowerCase().includes(q));
   const inMore = MORE_GROUPS.some((g) => g.items.some((n) => isActive(path, n))) || path.startsWith("/settings");
-  const current = ALL_ITEMS.find((n) => isActive(path, n));
 
   const userBox = (
     <div className="flex items-center gap-2.5 px-1 py-1">
@@ -318,66 +313,6 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
       <form action={logout}>
         <button className="btn btn-ghost btn-icon" aria-label="Sign out" title="Sign out"><LogOut size={16} /></button>
       </form>
-    </div>
-  );
-
-  const sidebar = (
-    <div className="flex h-full flex-col">
-      <Link href="/dashboard" className="flex items-center gap-2.5 px-5 pb-4 pt-6">
-        <Image src="/icon.png" alt="" width={34} height={34} priority className="size-9 rounded-[10px] object-contain" />
-        <span className="text-[17px] font-bold tracking-tight">Uprise</span>
-      </Link>
-
-      <nav className="space-y-1 px-3" aria-label="Main">
-        {PRIMARY.map((n) => {
-          const active = isActive(path, n);
-          return (
-            <Link key={n.href} href={n.href} className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 text-[15px] font-semibold transition ${active ? "bg-accent-soft text-accent" : "text-fg/80 hover:bg-surface2"}`}>
-              <n.icon size={19} />{n.label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="mx-5 my-4 border-t border-line" />
-
-      <div className="px-4 pb-2">
-        <div className="relative">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a page…" className="input !min-h-10 !rounded-full !py-2 pl-9 text-sm" aria-label="Search pages" />
-        </div>
-      </div>
-      <Link href="/pricing" className={`mx-3 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${path.startsWith("/pricing") ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
-        <Crown size={16} />Plans &amp; Pricing
-      </Link>
-      <Link href="/settings" className={`mx-3 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${path.startsWith("/settings") ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
-        <Settings size={16} />Settings
-      </Link>
-      <button type="button" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll || Boolean(q)} className="mx-3 mb-1 flex items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-muted transition hover:bg-surface2 hover:text-fg">
-        <span>All other pages</span><span aria-hidden>{showAll || q ? "▴" : "▾"}</span>
-      </button>
-      {(showAll || q) && (
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label="All other pages">
-        {(q ? [{ title: "", items: filteredMore }] : MORE_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => filteredMore.some((f) => f.href === n.href)) }))).filter((g) => g.items.length).map((group) => (
-          <div key={group.title} className="pt-2">
-            {group.title && <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted/70">{group.title}</p>}
-            {group.items.map((n) => {
-              const active = isActive(path, n);
-              return (
-                <Link key={n.href} href={n.href} className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
-                  <n.icon size={16} />{n.label}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-        <Link href="/settings" className={`mt-2 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium ${path.startsWith("/settings") ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-fg"}`}>
-          <Settings size={16} />Settings
-        </Link>
-        {q && filteredMore.length === 0 && <p className="px-3 py-3 text-sm text-muted">No page matches “{query}”.</p>}
-      </nav>
-      )}
-      <div className="border-t border-line p-3">{userBox}</div>
     </div>
   );
 
@@ -438,7 +373,7 @@ export function AppShell({ user, theme, children }: { user: { name: string; emai
         <main className="w-full min-w-0 px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-12">{children}</main>
       </div>
 
-      {/* Mobile bottom tab bar — Groww style */}
+      {/* Mobile bottom tab bar, Groww style */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Main">
         <div className="mx-auto grid max-w-lg grid-cols-5">
           {PRIMARY.map((n) => {

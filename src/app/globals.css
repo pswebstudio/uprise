@@ -17,7 +17,9 @@
   --danger: #eb5351;
   --danger-soft: rgba(235, 83, 81, 0.1);
   --warn: #d97706;
+  --warn-soft: rgba(217, 119, 6, 0.12);
   --info: #2563eb;
+  --info-soft: rgba(37, 99, 235, 0.1);
   --shadow: 0 1px 2px rgba(16, 40, 30, 0.04), 0 8px 24px -12px rgba(16, 40, 30, 0.12);
   color-scheme: light;
 }
@@ -35,7 +37,9 @@
   --danger: #ff6b68;
   --danger-soft: rgba(255, 107, 104, 0.14);
   --warn: #f5b14c;
+  --warn-soft: rgba(245, 177, 76, 0.14);
   --info: #7aa8ff;
+  --info-soft: rgba(122, 168, 255, 0.14);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -16px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
@@ -53,7 +57,9 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
   --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-heading: var(--font-roboto), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
 }
@@ -118,11 +124,17 @@ h1, h2, h3, h4, h5, h6, .section-title {
   textarea.input { resize: vertical; min-height: 5rem; }
   select.input { appearance: none; }
   .label { display: block; margin-bottom: .4rem; font-size: 13px; font-weight: 600; color: var(--muted); }
+  /* Groww-style tag: soft tinted pill, solid colored text, no border */
   .chip {
-    display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 999px;
-    font-size: 12px; font-weight: 600; background: var(--surface2); color: var(--muted); border: 1px solid var(--line);
+    display: inline-flex; align-items: center; gap: .3rem; padding: .28rem .7rem; border-radius: 999px;
+    font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap;
+    background: var(--surface2); color: var(--muted);
   }
-  .chip-accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .chip-accent, .chip-up { background: var(--accent-soft); color: var(--accent); }
+  .chip-down { background: var(--danger-soft); color: var(--danger); }
+  .chip-warn { background: var(--warn-soft); color: var(--warn); }
+  .chip-info { background: var(--info-soft); color: var(--info); }
+  .chip-muted { background: var(--surface2); color: var(--muted); }
   .section-title { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
   /* Profit / loss helpers (Groww green/red) */
   .pnl-up { color: var(--accent); }

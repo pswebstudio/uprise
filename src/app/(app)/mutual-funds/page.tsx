@@ -30,7 +30,7 @@ export default async function MutualFundsPage() {
     <div>
       <PageHeader
         title="Mutual Funds"
-        subtitle="Funds you own — what you paid, what they're worth, and profit/loss."
+        subtitle="Funds you own: what you paid, what they're worth, and profit/loss."
         actions={<InvestSwitch current="funds" />}
       />
       <MutualFundsManager
@@ -38,7 +38,7 @@ export default async function MutualFundsPage() {
         transactions={transactions.map((t) => ({
           id: t.id,
           holdingId: t.holdingId,
-          schemeName: schemeById.get(t.holdingId) ?? "—",
+          schemeName: schemeById.get(t.holdingId) ?? "N/A",
           type: t.type,
           units: t.units,
           nav: t.nav,

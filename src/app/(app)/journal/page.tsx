@@ -56,7 +56,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
           </Card>
           <Card title="Past entries" pad={false}>
             <ul className="max-h-[28rem] divide-y divide-line overflow-y-auto">
-              {entries.length === 0 && <li className="p-5 text-[13px] text-muted">No entries yet — your first one is a click away.</li>}
+              {entries.length === 0 && <li className="p-5 text-[13px] text-muted">No entries yet, your first one is a click away.</li>}
               {entries.map((e) => (
                 <li key={e.id}>
                   <Link href={`/journal?date=${e.entryDate}`} className={`block px-5 py-3 hover:bg-surface2 ${e.entryDate === date ? "bg-surface2" : ""}`}>

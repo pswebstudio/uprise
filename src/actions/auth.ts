@@ -46,7 +46,7 @@ export async function login(input: unknown): Promise<Res<{ totpRequired: boolean
     const valid = await verifyPassword(d.password, p?.passwordHash ?? "scrypt$00$00");
     if (!p || !valid) return { ok: false, error: "Invalid email or password." };
     if (p.totpEnabled) {
-      // Short-lived preauth session — NOT a full login until the code is verified.
+      // Short-lived preauth session, NOT a full login until the code is verified.
       await createSession(p.id, { authLevel: "preauth", ttlMinutes: 5 });
       return { ok: true, data: { totpRequired: true } };
     }

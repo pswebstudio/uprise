@@ -60,8 +60,8 @@ export default async function HabitDetail({ params, searchParams }: { params: Pr
       <PageHeader title={h.name} subtitle={`${h.category} · ${h.frequency === "daily" ? (h.targetCount > 1 ? `${h.targetCount} ${h.unit ?? "times"} daily` : "Daily") : `${h.targetCount} days per week`} · started ${fmtDate(h.startDate, { month: "short", day: "numeric", year: "numeric" })}`} />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Current streak" value={`${streak.current}${streak.unit === "week" ? "w" : "d"}`} sub={`Best ${streak.best}`} tone="warn" />
-        <Stat label="Last 30 days" value={r30 === null ? "—" : `${r30}%`} sub="completion rate" tone="accent" />
-        <Stat label="All time" value={rAll === null ? "—" : `${rAll}%`} sub="since start" />
+        <Stat label="Last 30 days" value={r30 === null ? "N/A" : `${r30}%`} sub="completion rate" tone="accent" />
+        <Stat label="All time" value={rAll === null ? "N/A" : `${rAll}%`} sub="since start" />
         <Stat label="Check-ins" value={total} sub="total logged" />
       </div>
       <Tabs current={period} tabs={PERIODS.map((k) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), href: `/habits/${h.id}?period=${k}` }))} />

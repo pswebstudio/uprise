@@ -71,7 +71,7 @@ export function PatternsClient({
               <div key={p.key} className="rounded-xl border border-line bg-bg/40 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <span className={`chip ${p.tone === "warn" ? "text-warn" : p.tone === "info" ? "text-info" : "text-accent"}`}>
+                    <span className={`chip ${p.tone === "warn" ? "chip-warn" : p.tone === "info" ? "chip-info" : "chip-accent"}`}>
                       {p.category}
                     </span>
                     <h3 className="mt-1.5 text-[14.5px] font-semibold">{p.title}</h3>

@@ -51,7 +51,7 @@ export function BadHabitsManager({ habits, summary }: { habits: BadHabitData[]; 
         <Stat label="Longest current run" value={`${summary.cleanMax}d`} sub="days clear" icon={ShieldCheck} tone="accent" />
         <Stat label="Urges resisted" value={summary.resisted30} sub="last 30 days" icon={HeartHandshake} tone="accent" />
         <Stat label="Incidents" value={summary.inc30} sub="last 30 days" icon={TrendingDown} />
-        <Stat label="vs. previous 30 days" value={improvement === null ? "—" : `${improvement > 0 ? "−" : "+"}${Math.abs(improvement)}%`} sub={improvement === null ? "Not enough history yet" : improvement >= 0 ? "Fewer incidents. Nice progress." : "A bumpy stretch — patterns below can help."} />
+        <Stat label="vs. previous 30 days" value={improvement === null ? "N/A" : `${improvement > 0 ? "−" : "+"}${Math.abs(improvement)}%`} sub={improvement === null ? "Not enough history yet" : improvement >= 0 ? "Fewer incidents. Nice progress." : "A bumpy stretch, patterns below can help."} />
       </div>
 
       {habits.length === 0 ? (
@@ -193,7 +193,7 @@ export function BadHabitsManager({ habits, summary }: { habits: BadHabitData[]; 
             <Field label="Description (optional)">
               <textarea name="description" className="input min-h-16" maxLength={500} defaultValue={edit.description ?? ""} />
             </Field>
-            <Field label="My triggers" hint="Separate with commas — e.g. boredom, stress after work, phone in bed.">
+            <Field label="My triggers" hint="Separate with commas, e.g. boredom, stress after work, phone in bed.">
               <textarea name="triggers" className="input min-h-16" defaultValue={edit.triggers?.join(", ")} />
             </Field>
             <Field label="Instead I will… (replacement action)">
@@ -210,7 +210,7 @@ export function BadHabitsManager({ habits, summary }: { habits: BadHabitData[]; 
         )}
       </Modal>
 
-      <Modal open={!!log && !!h} onClose={() => setLog(null)} title={log === "incident" ? "Log a slip — no judgment" : "Nice. Log the urge you resisted"}>
+      <Modal open={!!log && !!h} onClose={() => setLog(null)} title={log === "incident" ? "Log a slip, no judgment" : "Nice. Log the urge you resisted"}>
         {log && h && (
           <form
             className="space-y-4"
@@ -243,7 +243,7 @@ export function BadHabitsManager({ habits, summary }: { habits: BadHabitData[]; 
               </Field>
               <Field label="How were you feeling?">
                 <select name="emotion" className="input" defaultValue="">
-                  <option value="">—</option>
+                  <option value="">Select</option>
                   {EMOTIONS.map((e) => (
                     <option key={e}>{e}</option>
                   ))}
@@ -251,7 +251,7 @@ export function BadHabitsManager({ habits, summary }: { habits: BadHabitData[]; 
               </Field>
               <Field label="Urge intensity">
                 <select name="intensity" className="input" defaultValue="">
-                  <option value="">—</option>
+                  <option value="">Select</option>
                   {[1, 2, 3, 4, 5].map((n) => (
                     <option key={n} value={n}>
                       {n} {n === 1 ? "(mild)" : n === 5 ? "(very strong)" : ""}
@@ -269,7 +269,7 @@ export function BadHabitsManager({ habits, summary }: { habits: BadHabitData[]; 
               <textarea name="notes" maxLength={1000} className="input min-h-16" />
             </Field>
             {log === "incident" && (
-              <Field label="Recovery note — what will I try next time?">
+              <Field label="Recovery note: what will I try next time?">
                 <textarea name="recoveryNote" maxLength={1000} className="input min-h-16" defaultValue={h.replacement ?? ""} />
               </Field>
             )}
@@ -285,7 +285,7 @@ export function BadHabitsManager({ habits, summary }: { habits: BadHabitData[]; 
           <div className="space-y-4 text-[13.5px]">
             <p>
               Thanks for logging that honestly. A setback with <strong>{restart.name.toLowerCase()}</strong> doesn&apos;t erase your progress
-              {restart.best > 0 ? ` — your best run of ${restart.best} days still happened` : ""}
+              {restart.best > 0 ? `, your best run of ${restart.best} days still happened` : ""}
               {restart.total > 0 ? ` and you've resisted ${restart.total} urges` : ""}.
             </p>
             {restart.trigger && <p className="text-muted">You noted the trigger “{restart.trigger}”. Over time we&apos;ll show you how often it appears, so you can plan for it.</p>}

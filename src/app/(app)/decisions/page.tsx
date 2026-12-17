@@ -20,7 +20,7 @@ export default async function DecisionsPage() {
     <div>
       <PageHeader
         title="Decision Journal"
-        subtitle="Record important decisions, expected outcomes, and confidence—then review what actually happened."
+        subtitle="Record important decisions, expected outcomes, and confidence, then review what actually happened."
       />
       <DecisionsClient decisions={decisions} today={todayIn(user.timezone)} />
     </div>

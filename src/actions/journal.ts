@@ -33,7 +33,7 @@ export async function saveJournal(input: unknown) {
       .parse(input);
     if (d.entryDate > todayIn(u.timezone)) fail("You can't journal for a future date.");
     const hasContent = Object.entries(d).some(([k, v]) => k !== "entryDate" && v !== null);
-    if (!hasContent) fail("Write something first — even a single line counts.");
+    if (!hasContent) fail("Write something first, even a single line counts.");
     await db
       .insert(journalEntries)
       .values({ ...d, userId: u.id })

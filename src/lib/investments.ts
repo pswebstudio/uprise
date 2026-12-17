@@ -16,7 +16,7 @@ export type HoldingSummary = {
   notes: string | null;
   quantityHeld: number;
   avgBuyPrice: number;
-  /** Null when no manual/API price has been entered — never estimated. */
+  /** Null when no manual/API price has been entered, never estimated. */
   currentPrice: number | null;
   previousClose: number | null;
   dayChange: number | null;
@@ -87,7 +87,7 @@ export type PortfolioSummary = {
   totalCurrentValue: number;
   /** Unrealised P&L over priced holdings only, vs pricedInvestedAmount. */
   totalUnrealizedPnl: number;
-  /** Invested amount of priced holdings only — the basis for totalPnlPct. */
+  /** Invested amount of priced holdings only, the basis for totalPnlPct. */
   pricedInvestedAmount: number;
   pricedCount: number;
   unpricedCount: number;
@@ -385,7 +385,7 @@ export function summarizePortfolio(
     }));
 
   const today = todayStr ?? new Date().toISOString().slice(0, 10);
-  // XIRR/CAGR need a complete terminal value — suppress them while any active holding is unpriced.
+  // XIRR/CAGR need a complete terminal value, suppress them while any active holding is unpriced.
   if (allPriced && totalCurrentValue > 0) {
     allFlows.push({ date: today, amount: totalCurrentValue });
   }

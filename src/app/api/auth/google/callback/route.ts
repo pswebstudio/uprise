@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     if (!p) [p] = await db.select().from(profiles).where(eq(profiles.email, email)).limit(1);
     if (!p) {
       // New Google user: random unusable password (Google is the credential),
-      // plus their timezone guessed as Asia/Kolkata is NOT assumed — default UTC, editable in Settings.
+      // plus their timezone guessed as Asia/Kolkata is NOT assumed, default UTC, editable in Settings.
       [p] = await db.insert(profiles).values({
         email,
         fullName: (g.name || g.given_name || email.split("@")[0]).slice(0, 80),

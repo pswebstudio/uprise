@@ -35,7 +35,7 @@ export async function removePin(input: unknown) {
   });
 }
 
-/** Unlock the app on this device with the PIN (session cookie stays valid — no password needed). */
+/** Unlock the app on this device with the PIN (session cookie stays valid, no password needed). */
 export async function verifyPin(input: unknown) {
   return guard(async (u) => {
     const rl = checkRateLimit(`pin:${u.id}`, 8, 5 * 60_000);

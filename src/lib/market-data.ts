@@ -41,7 +41,7 @@ const numericPrice = (value: unknown): number | null => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
-/** IndianAPI provider — only active when INDIANAPI_API_KEY is set server-side. */
+/** IndianAPI provider, only active when INDIANAPI_API_KEY is set server-side. */
 const indianApiProvider: MarketDataProvider = {
   name: "IndianAPI",
   async fetchQuote(symbol: string): Promise<MarketQuote> {
@@ -103,7 +103,7 @@ export function getMarketDataStatus(): MarketDataStatus {
     return {
       connected: false,
       providerName: "None configured",
-      message: "Market API: Not Connected — prices shown are the ones you enter manually.",
+      message: "Market API: Not Connected, prices shown are the ones you enter manually.",
     };
   }
   return { connected: true, providerName: provider.name, message: `Market API: Connected (${provider.name})` };

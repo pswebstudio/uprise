@@ -91,7 +91,7 @@ export function buildCoach(snap: Snap, mode: CoachMode, opts: { goalId?: string;
     if (skipped && skipped.done / skipped.planned < 0.6) {
       obs.push(`The routine step you skip most is "${skipped.it.title}" (done ${skipped.done} of ${skipped.planned} scheduled days).`);
       sug.push(`Consider moving "${skipped.it.title}" to a different time, or shortening it, and see whether it sticks.`);
-      ass.push(`I can't tell from the data why "${skipped.it.title}" gets skipped — timing, energy and motivation are all possible, and you know best.`);
+      ass.push(`I can't tell from the data why "${skipped.it.title}" gets skipped, timing, energy and motivation are all possible, and you know best.`);
     }
 
     for (const b of snap.bad.filter((x) => !x.archived)) {
@@ -124,7 +124,7 @@ export function buildCoach(snap: Snap, mode: CoachMode, opts: { goalId?: string;
       `Bad-habit slips: ${inc(ws, today, "incident")} · urges resisted: ${inc(ws, today, "resisted")}.`,
     ];
     const sug: string[] = [];
-    if (c !== null && p !== null && c >= p) sug.push("You're holding or improving on last week — keep the same setup rather than adding more.");
+    if (c !== null && p !== null && c >= p) sug.push("You're holding or improving on last week, keep the same setup rather than adding more.");
     else if (c !== null && p !== null) sug.push("Completion is a bit below last week. Pick one habit to protect first thing tomorrow instead of trying to fix everything.");
     if (cur.journalDays === 0) sug.push("A two-minute journal entry gives this summary more context next week.");
     if (!sug.length) sug.push("Log a few more days and I can compare weeks more meaningfully.");

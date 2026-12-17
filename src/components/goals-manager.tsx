@@ -104,7 +104,7 @@ export function GoalsManager({ goals, today }: { goals: GoalData[]; today: strin
                   <p className={`mt-3 flex items-center gap-1.5 text-[12px] ${overdue ? "text-warn" : "text-muted"}`}>
                     <CalendarClock size={13} />
                     {fmtDate(g.targetDate, { month: "short", day: "numeric", year: "numeric" })} ·{" "}
-                    {g.daysLeft === 0 ? "due today" : g.daysLeft! > 0 ? `${g.daysLeft} days left` : `${-g.daysLeft!} days past — adjust the date or shrink the scope`}
+                    {g.daysLeft === 0 ? "due today" : g.daysLeft! > 0 ? `${g.daysLeft} days left` : `${-g.daysLeft!} days past, adjust the date or shrink the scope`}
                   </p>
                 )}
 

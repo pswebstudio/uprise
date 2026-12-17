@@ -43,7 +43,7 @@ export default async function InvestmentsPage() {
   const xirrAccess = await checkProAccess(user.id, "xirr");
   const portfolio = xirrAccess.allowed ? rawPortfolio : { ...rawPortfolio, xirrPct: null };
 
-  // Record today's valuation snapshot only when every active holding is priced —
+  // Record today's valuation snapshot only when every active holding is priced,
   // a partial/zero value would corrupt historical performance.
   if (portfolio.allPriced) {
     await db
@@ -74,7 +74,7 @@ export default async function InvestmentsPage() {
     return {
       id: t.id,
       holdingId: t.holdingId,
-      symbol: h?.symbol ?? "—",
+      symbol: h?.symbol ?? "N/A",
       companyName: h?.companyName ?? "",
       brokerName: t.brokerAccountId ? brokerById.get(t.brokerAccountId) ?? "Manual" : "Manual",
       type: t.type,
@@ -94,7 +94,7 @@ export default async function InvestmentsPage() {
     <div>
       <PageHeader
         title="Portfolio"
-        subtitle="Your shares — current value, profit/loss and holdings in one place."
+        subtitle="Your shares: current value, profit/loss and holdings in one place."
         actions={<InvestSwitch current="shares" />}
       />
       <InvestmentsManager

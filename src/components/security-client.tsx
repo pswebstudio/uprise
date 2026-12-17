@@ -15,9 +15,9 @@ export function SecurityClient({ pinEnabled, totpEnabled, authProvider }: { pinE
   return (
     <div className="space-y-6">
       {/* ── App PIN (Groww-style quick unlock) ── */}
-      <Card title="App PIN — quick unlock">
+      <Card title="App PIN: quick unlock">
         <p className="mb-4 text-sm text-muted">
-          Set a 4–6 digit PIN. After that, opening UPRISE on this device asks only for your PIN — you stay signed in for 30 days, no password typing every time.
+          Set a 4–6 digit PIN. After that, opening UPRISE on this device asks only for your PIN, you stay signed in for 30 days, no password typing every time.
         </p>
         {pinEnabled ? (
           <div className="space-y-5">
@@ -27,12 +27,12 @@ export function SecurityClient({ pinEnabled, totpEnabled, authProvider }: { pinE
               <Submit pending={pending}>Change PIN</Submit>
             </form>
             <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => removePin(formToObject(e.currentTarget)), "PIN removed"); }}>
-              <Field label="Remove PIN — enter current PIN"><PasswordInput name="pin" inputMode="numeric" required className="!w-36" /></Field>
+              <Field label="Remove PIN: enter current PIN"><PasswordInput name="pin" inputMode="numeric" required className="!w-36" /></Field>
               <button type="submit" disabled={pending} className="btn btn-danger">Remove PIN</button>
             </form>
           </div>
         ) : (
-          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => setPin(formToObject(e.currentTarget)), "PIN set — you'll unlock with it next time"); }}>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => setPin(formToObject(e.currentTarget)), "PIN set, you'll unlock with it next time"); }}>
             <Field label="New PIN (4–6 digits)"><PasswordInput name="pin" inputMode="numeric" required pattern="\d{4,6}" placeholder="e.g. 2580" className="!w-40" /></Field>
             <Submit pending={pending}><KeyRound size={14} /> Set PIN</Submit>
           </form>

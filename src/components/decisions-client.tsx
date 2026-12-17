@@ -50,7 +50,7 @@ export function DecisionsClient({ decisions, today }: { decisions: DecisionRow[]
         <Stat label="Decisions logged" value={decisions.length} sub="Total entries" icon={BookMarked} tone="accent" />
         <Stat label="Reviewed" value={reviewedCount} sub={`${decisions.length - reviewedCount} awaiting outcome`} icon={CheckCircle2} />
         <Stat label="Due for review" value={dueForReview} sub="Review date reached" icon={Clock} tone={dueForReview > 0 ? "warn" : undefined} />
-        <Stat label="Avg confidence" value={decisions.length ? `${avgConfidence}%` : "—"} sub="At decision time" icon={BookMarked} />
+        <Stat label="Avg confidence" value={decisions.length ? `${avgConfidence}%` : "N/A"} sub="At decision time" icon={BookMarked} />
       </div>
 
       <Card
@@ -116,8 +116,8 @@ export function DecisionsClient({ decisions, today }: { decisions: DecisionRow[]
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="chip text-accent">{d.category}</span>
-                        <span className={`chip ${isReviewed ? "text-accent" : isDue ? "text-warn" : "text-muted"}`}>
+                        <span className="chip chip-accent">{d.category}</span>
+                        <span className={`chip ${isReviewed ? "chip-up" : isDue ? "chip-warn" : "chip-muted"}`}>
                           {isReviewed ? "Reviewed" : isDue ? "Review due" : "Open"}
                         </span>
                         <span className="text-[12px] text-muted">

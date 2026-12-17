@@ -87,7 +87,7 @@ export function FutureSelfClient({
         )} completed habit days per year.`
       : "Maintain your current habit streak while focusing on your highest-leverage goal.",
     baseline.activeGoalsCount > 0
-      ? `You have ${baseline.activeGoalsCount} active goal(s) averaging ${baseline.avgGoalProgress}% progress—completing one this quarter compounds momentum.`
+      ? `You have ${baseline.activeGoalsCount} active goal(s) averaging ${baseline.avgGoalProgress}% progress, completing one this quarter compounds momentum.`
       : "Create 1–2 concrete goals in Goals & Future Vision to anchor your 1–5 year direction.",
   ];
 

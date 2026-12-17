@@ -50,13 +50,13 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
 
   return (
     <div className="space-y-6">
-      {/* NAV status — honest about there being no live AMFI feed */}
+      {/* NAV status, honest about there being no live AMFI feed */}
       <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted" role="status">
         <span className="size-1.5 rounded-full bg-warn" aria-hidden />
-        <span>NAV is manual — no live mutual-fund feed is connected. Enter the latest NAV for each scheme below.</span>
+        <span>NAV is manual, no live mutual-fund feed is connected. Enter the latest NAV for each scheme below.</span>
       </div>
 
-      {/* Hero — clean white card matching the Shares portfolio */}
+      {/* Hero, clean white card matching the Shares portfolio */}
       <section className="card overflow-hidden">
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -65,7 +65,7 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
                 Current value{portfolio.pricedCount > 0 && portfolio.unpricedCount > 0 ? ` · ${portfolio.pricedCount} of ${active.length} priced` : ` · ${active.length} scheme${active.length === 1 ? "" : "s"}`}
               </p>
               <p className="mt-1 text-[34px] font-bold leading-none tabular-nums tracking-tight sm:text-[40px]">
-                {portfolio.pricedCount > 0 ? `₹${money(portfolio.totalCurrentValue)}` : "—"}
+                {portfolio.pricedCount > 0 ? `₹${money(portfolio.totalCurrentValue)}` : "N/A"}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 {portfolio.pricedCount > 0 ? (
@@ -75,7 +75,7 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
                 )}
               </div>
               {portfolio.unpricedCount > 0 && (
-                <p className="mt-1.5 text-[12.5px] text-warn">{portfolio.unpricedCount} scheme{portfolio.unpricedCount === 1 ? "" : "s"} without a NAV — excluded, never estimated.</p>
+                <p className="mt-1.5 text-[12.5px] text-warn">{portfolio.unpricedCount} scheme{portfolio.unpricedCount === 1 ? "" : "s"} without a NAV, excluded, never estimated.</p>
               )}
             </div>
             <button type="button" className="btn btn-primary btn-sm shrink-0" onClick={() => setFundModal({ open: true })}>
@@ -85,7 +85,7 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
           <div className="mt-5 grid grid-cols-2 border-t border-line pt-4 sm:grid-cols-4">
             {[
               { label: "Invested", value: `₹${money(portfolio.totalInvested)}`, tone: "" },
-              { label: "Total P&L", value: portfolio.pricedCount > 0 ? signed(portfolio.totalPnl) : "—", tone: portfolio.pricedCount > 0 ? (portfolio.totalPnl >= 0 ? "pnl-up" : "pnl-down") : "" },
+              { label: "Total P&L", value: portfolio.pricedCount > 0 ? signed(portfolio.totalPnl) : "N/A", tone: portfolio.pricedCount > 0 ? (portfolio.totalPnl >= 0 ? "pnl-up" : "pnl-down") : "" },
               { label: "Realised + dividends", value: signed(portfolio.totalRealizedPnl + portfolio.totalDividends), tone: portfolio.totalRealizedPnl + portfolio.totalDividends >= 0 ? "pnl-up" : "pnl-down" },
               { label: "Schemes", value: String(active.length), tone: "" },
             ].map((s, i) => (
@@ -148,7 +148,7 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
                     <th className="pb-2.5 text-right font-medium" title="How many units you own">Units</th>
                     <th className="pb-2.5 text-right font-medium" title="Average NAV you paid per unit">Avg. NAV</th>
                     <th className="pb-2.5 text-right font-medium" title="Total money you have put in">Invested</th>
-                    <th className="pb-2.5 text-right font-medium" title="Latest NAV — tap to enter it">NAV</th>
+                    <th className="pb-2.5 text-right font-medium" title="Latest NAV: tap to enter it">NAV</th>
                     <th className="pb-2.5 text-right font-medium" title="Units × NAV today">Returns value</th>
                     <th className="pb-2.5 text-right font-medium" title="Worth today minus what you paid">P&amp;L</th>
                     <th className="pb-2.5 text-right font-medium">Actions</th>
@@ -186,11 +186,11 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
                             </button>
                           )}
                         </td>
-                        <td className="py-3 text-right font-medium tabular-nums">{h.currentValue !== null ? `₹${money(h.currentValue)}` : "—"}</td>
+                        <td className="py-3 text-right font-medium tabular-nums">{h.currentValue !== null ? `₹${money(h.currentValue)}` : "N/A"}</td>
                         <td className={`py-3 text-right font-medium tabular-nums ${h.unrealizedPnl === null ? "text-muted" : h.unrealizedPnl >= 0 ? "text-accent" : "text-danger"}`}>
                           {h.unrealizedPnl !== null && h.unrealizedPnlPct !== null ? (
                             <>{signed(h.unrealizedPnl)}<div className="text-[11px]">{h.unrealizedPnlPct >= 0 ? "+" : ""}{h.unrealizedPnlPct.toFixed(2)}%</div></>
-                          ) : "—"}
+                          ) : "N/A"}
                         </td>
                         <td className="py-3 pl-3 text-right">
                           <span className="inline-flex items-center justify-end gap-1">
@@ -241,12 +241,12 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
           </div>
           {!fundModal.edit && (
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Units — how many you bought"><input name="units" type="number" step="any" min="0.0001" placeholder="100" className="input" /></Field>
-              <Field label="Buy NAV (₹) — price per unit you paid"><input name="nav" type="number" step="0.0001" min="0" placeholder="45.1234" className="input" /></Field>
+              <Field label="Units: how many you bought"><input name="units" type="number" step="any" min="0.0001" placeholder="100" className="input" /></Field>
+              <Field label="Buy NAV (₹): price per unit you paid"><input name="nav" type="number" step="0.0001" min="0" placeholder="45.1234" className="input" /></Field>
               <Field label="Date"><input name="tradeDate" type="date" defaultValue={today} className="input" /></Field>
             </div>
           )}
-          <Field label="Current NAV (₹) — manual" hint={fundModal.edit?.navUpdatedAt ? `Last updated ${fmtNavDate(fundModal.edit.navUpdatedAt)}${fundModal.edit.navSource ? ` · ${fundModal.edit.navSource}` : ""}. Leave empty if unknown — P&L stays unavailable rather than guessed.` : "Leave empty if you don't know today's NAV. It can be added later by tapping the NAV."}>
+          <Field label="Current NAV (₹): manual" hint={fundModal.edit?.navUpdatedAt ? `Last updated ${fmtNavDate(fundModal.edit.navUpdatedAt)}${fundModal.edit.navSource ? ` · ${fundModal.edit.navSource}` : ""}. Leave empty if unknown, P&L stays unavailable rather than guessed.` : "Leave empty if you don't know today's NAV. It can be added later by tapping the NAV."}>
             <input name="currentNav" type="number" step="0.0001" min="0" defaultValue={fundModal.edit?.currentNav ?? ""} className="input" />
           </Field>
           <Field label="Notes"><input name="notes" maxLength={500} defaultValue={fundModal.edit?.notes ?? ""} className="input" /></Field>
@@ -284,7 +284,7 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
           </div>
           {txType === "dividend" && <input type="hidden" name="units" value="1" />}
           <Field label="Date"><input name="tradeDate" type="date" defaultValue={today} required className="input" /></Field>
-          <Field label="Notes"><input name="notes" maxLength={500} className="input" placeholder="Optional — e.g. Monthly SIP" /></Field>
+          <Field label="Notes"><input name="notes" maxLength={500} className="input" placeholder="Optional: e.g. Monthly SIP" /></Field>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" className="btn btn-ghost" onClick={() => setTxModal({ open: false })}>Cancel</button>
             <Submit pending={pending}>Record</Submit>
@@ -299,7 +299,7 @@ export function MutualFundsManager({ portfolio, transactions, today }: { portfol
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div><p className="text-[11px] text-muted">Units</p><p className="font-semibold tabular-nums">{detail.unitsHeld}</p></div>
               <div><p className="text-[11px] text-muted">Avg NAV</p><p className="font-semibold tabular-nums">₹{money(detail.avgNav)}</p></div>
-              <div><p className="text-[11px] text-muted">Current NAV</p><p className="font-semibold tabular-nums">{detail.currentNav !== null ? `₹${money(detail.currentNav)}` : "—"}</p>{detail.navUpdatedAt && <p className="text-[11px] text-muted">{fmtNavDate(detail.navUpdatedAt)}{detail.navSource ? ` · ${detail.navSource}` : ""}</p>}</div>
+              <div><p className="text-[11px] text-muted">Current NAV</p><p className="font-semibold tabular-nums">{detail.currentNav !== null ? `₹${money(detail.currentNav)}` : "N/A"}</p>{detail.navUpdatedAt && <p className="text-[11px] text-muted">{fmtNavDate(detail.navUpdatedAt)}{detail.navSource ? ` · ${detail.navSource}` : ""}</p>}</div>
               <div>
                 <p className="text-[11px] text-muted">Unrealised P&amp;L</p>
                 {detail.unrealizedPnl !== null ? <p className={`font-semibold tabular-nums ${detail.unrealizedPnl >= 0 ? "text-accent" : "text-danger"}`}>{signed(detail.unrealizedPnl)}</p> : <p className="font-semibold text-warn">No NAV entered</p>}

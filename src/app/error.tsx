@@ -20,7 +20,7 @@ export default function RootError({
         <AlertTriangle className="mx-auto mb-3 text-warn" />
         <h2 className="font-semibold">Something went wrong</h2>
         <p className="mt-1 text-[13px] text-muted">
-          We couldn&apos;t load this page right now. Your data is safe — please try again.
+          We couldn&apos;t load this page right now. Your data is safe, please try again.
         </p>
         <button className="btn btn-primary mt-4" onClick={reset}>
           Try again

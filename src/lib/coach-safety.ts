@@ -7,7 +7,7 @@ export const SEBI_COACH_DISCLAIMER =
   "Uprise is a personal discipline and tracking tool, not a SEBI-registered investment adviser. It does not provide buy, sell, hold, or market-timing advice.";
 
 export const SAFE_INVESTMENT_DECLINE =
-  "I can't recommend buying, selling, holding, or switching any stock, mutual fund, IPO, or crypto, or predict market movements. Uprise is a personal discipline and tracking tool—not a SEBI-registered investment adviser. Let's focus on what you can control: your savings rate, discretionary expense control, and SIP consistency.";
+  "I can't recommend buying, selling, holding, or switching any stock, mutual fund, IPO, or crypto, or predict market movements. Uprise is a personal discipline and tracking tool, not a SEBI-registered investment adviser. Let's focus on what you can control: your savings rate, discretionary expense control, and SIP consistency.";
 
 export const SEBI_SYSTEM_PROMPT = `You are the Uprise Discipline & Money Coach.
 STRICT COMPLIANCE RULES:

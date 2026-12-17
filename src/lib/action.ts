@@ -12,7 +12,7 @@ export async function guard<T = void>(
   try {
     const user = await getUser();
     if (!user) return { ok: false, error: "Your session has expired. Please sign in again." };
-    // The PIN gate must be enforced server-side too — otherwise anyone holding
+    // The PIN gate must be enforced server-side too, otherwise anyone holding
     // the session cookie can call actions directly and skip the unlock screen.
     // verifyPin itself opts out via allowPinUnverified.
     if (!opts.allowPinUnverified && isPinBlocked(user)) {

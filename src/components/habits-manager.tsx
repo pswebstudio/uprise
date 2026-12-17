@@ -60,7 +60,7 @@ export function HabitsManager({ cards, today }: { cards: HabitCard[]; today: str
                 </div>
                 <div className="text-right text-[12px] text-muted">
                   <p>
-                    <span className="font-semibold text-fg">{c.rate30 === null ? "—" : `${c.rate30}%`}</span> · 30 days
+                    <span className="font-semibold text-fg">{c.rate30 === null ? "N/A" : `${c.rate30}%`}</span> · 30 days
                   </p>
                   <p>Best streak {c.best}</p>
                 </div>

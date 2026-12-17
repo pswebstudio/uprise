@@ -51,7 +51,7 @@ export function FinancialHealthClient({
             <ShieldCheck size={15} className={scoreTone} />
           </div>
           <div className={`mt-2 text-3xl font-semibold tabular-nums tracking-tight ${scoreTone}`}>
-            {report.score !== null ? `${report.score} / 100` : "—"}
+            {report.score !== null ? `${report.score} / 100` : "N/A"}
           </div>
           <div className="mt-0.5 text-[12px] text-muted">
             {report.score === null ? "Add records to compute" : report.isIncomplete ? "Based on available data" : "All factors included"}
@@ -59,7 +59,7 @@ export function FinancialHealthClient({
         </div>
         <Stat
           label="Monthly Savings Rate"
-          value={report.savingsRate !== null ? `${report.savingsRate}%` : "—"}
+          value={report.savingsRate !== null ? `${report.savingsRate}%` : "N/A"}
           sub={`₹${money(report.monthlySavings)} net this month`}
           icon={PiggyBank}
           tone={report.savingsRate !== null && report.savingsRate >= 20 ? "accent" : "warn"}

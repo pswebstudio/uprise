@@ -65,8 +65,8 @@ export function Progress({ value, className = "", tone }: { value: number; class
 }
 
 export function Priority({ value }: { value: string }) {
-  const c = value === "high" ? "text-danger" : value === "medium" ? "text-warn" : "text-muted";
-  return <span className={`chip ${c}`}>{value}</span>;
+  const c = value === "high" ? "chip chip-down" : value === "medium" ? "chip chip-warn" : "chip chip-muted";
+  return <span className={c}>{value}</span>;
 }
 
 export function Tabs({ tabs, current }: { tabs: { href: string; label: string; key: string }[]; current: string }) {
@@ -106,7 +106,7 @@ export function InvestSwitch({ current }: { current: "shares" | "funds" }) {
   );
 }
 
-/** Signed ₹ P&L with optional % — green for profit, red for loss (Groww convention). */
+/** Signed ₹ P&L with optional %, green for profit, red for loss (Groww convention). */
 export function PnlText({ amount, pct, suffix = "" }: { amount: number; pct?: number | null; suffix?: string }) {
   const up = amount >= 0;
   const Icon = up ? TrendingUp : TrendingDown;

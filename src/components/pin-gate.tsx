@@ -26,7 +26,7 @@ export function PinGate({ email }: { email: string }) {
           </div>
           <h1 className="text-[22px] font-bold tracking-tight">Enter your PIN</h1>
           <p className="mb-5 mt-1 text-sm text-muted">
-            Welcome back. You&apos;re signed in as <span className="font-semibold text-fg">{email}</span> — just enter your PIN to open the app. No password needed.
+            Welcome back. You&apos;re signed in as <span className="font-semibold text-fg">{email}</span>, just enter your PIN to open the app. No password needed.
           </p>
           <form
             className="space-y-4"
@@ -48,7 +48,7 @@ export function PinGate({ email }: { email: string }) {
             <button className="text-[13px] font-medium text-muted hover:text-fg" type="submit">Forgot PIN? Sign out and reset</button>
           </form>
         </div>
-        <p className="mt-5 text-[13px] text-muted">Your PIN never leaves this device&apos;s session — it only unlocks the app.</p>
+        <p className="mt-5 text-[13px] text-muted">Your PIN never leaves this device&apos;s session, it only unlocks the app.</p>
       </div>
     </main>
   );

@@ -221,7 +221,7 @@ function parseDelimited(text: string, delimiter: string): string[][] {
 }
 
 function decodeTextBuffer(buffer: Buffer): string {
-  // Excel's plain "CSV" export is often UTF-16LE — plain utf8 decoding garbles every header.
+  // Excel's plain "CSV" export is often UTF-16LE, plain utf8 decoding garbles every header.
   if (buffer[0] === 0xff && buffer[1] === 0xfe) return buffer.toString("utf16le").replace(/^\uFEFF/, "");
   if (buffer.length > 4 && buffer[1] === 0 && buffer[3] === 0 && (buffer[0] === 0x53 || buffer[0] === 0x49 || buffer[0] === 0x22 || buffer[0] === 0x3c)) {
     return buffer.toString("utf16le").replace(/^\uFEFF/, "");
@@ -232,7 +232,7 @@ function decodeTextBuffer(buffer: Buffer): string {
 function extractRowsFromFile(fileName: string, buffer: Buffer): { matrix: unknown[][]; fileType: string; sheetName: string | null; rawText: string } {
   if (buffer.byteLength > MAX_BYTES) throw new Error("File must be smaller than 5 MB.");
   const ext = fileName.split(".").pop()?.toLowerCase() ?? "csv";
-  // A workbook saved/renamed as ".csv" starts with PK (zip) — parse it as a workbook.
+  // A workbook saved/renamed as ".csv" starts with PK (zip), parse it as a workbook.
   const isZip = buffer[0] === 0x50 && buffer[1] === 0x4b;
 
   if (ext === "xlsx" || ext === "xls" || ext === "xlsm" || isZip) {

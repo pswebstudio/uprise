@@ -131,7 +131,7 @@ export function CoachClient({ goals, bad, enabled, llm }: { goals: { id: string;
             </Card>
           </div>
         )}
-        <p className="mt-4 text-[11.5px] text-muted">{llm ? "Optional AI narration is enabled on this server. Only the computed summary above is sent — never raw journal text." : "Analysis runs on the server using rules over your own data. Set OPENAI_API_KEY to add an optional AI-written summary."} The coach does not provide medical or psychological advice.</p>
+        <p className="mt-4 text-[11.5px] text-muted">{llm ? "Optional AI narration is enabled on this server. Only the computed summary above is sent, never raw journal text." : "Analysis runs on the server using rules over your own data. Set OPENAI_API_KEY to add an optional AI-written summary."} The coach does not provide medical or psychological advice.</p>
       </div>
     </div>
   );

@@ -27,7 +27,7 @@ export default async function AchievementsPage() {
 
   return (
     <div>
-      <PageHeader title="Achievements" subtitle="Progress that's earned through consistency — never through punishment." />
+      <PageHeader title="Achievements" subtitle="Progress that's earned through consistency. Never through punishment." />
 
       <div className="mb-6 grid gap-6 lg:grid-cols-3">
         <Card title="Level & XP">
@@ -59,7 +59,7 @@ export default async function AchievementsPage() {
         <Card title="Discipline score" className="lg:col-span-2">
           <div className="grid gap-6 md:grid-cols-[auto_1fr]">
             <div className="flex flex-col items-center gap-2">
-              <Ring value={score.score} size={112} stroke={9} label={score.hasData ? String(score.score) : "—"} sub="/ 100" />
+              <Ring value={score.score} size={112} stroke={9} label={score.hasData ? String(score.score) : "N/A"} sub="/ 100" />
               <p className="text-[11.5px] text-muted">Rolling 14 days</p>
             </div>
             <ScoreConfig parts={score.parts.map((p) => ({ key: p.key, label: p.label, help: p.help, weight: p.weight, value: p.value }))} />
@@ -109,8 +109,8 @@ export default async function AchievementsPage() {
                   <p className="text-[13px] font-medium">{b.name}</p>
                   <p className="text-[12px] text-muted">{b.description}</p>
                   {on ? (
-                    <p className="mt-1 text-[11.5px] text-accent">
-                      Unlocked {fmtDate(b.unlockedAt!.toISOString().slice(0, 10))} · +{b.xp} XP
+                    <p className="mt-1.5">
+                      <span className="chip chip-up">Unlocked {fmtDate(b.unlockedAt!.toISOString().slice(0, 10))} · +{b.xp} XP</span>
                     </p>
                   ) : (
                     <div className="mt-2">

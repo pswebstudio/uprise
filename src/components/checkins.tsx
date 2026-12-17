@@ -58,7 +58,7 @@ export function HabitCheck({ h, date }: { h: HabitRowData; date: string }) {
         </p>
       </div>
       {h.streak > 0 && (
-        <span className="chip shrink-0" title={`${h.streak}-${h.streakUnit} streak`}>
+        <span className="chip chip-accent shrink-0" title={`${h.streak}-${h.streakUnit} streak`}>
           <Flame size={11} className="text-warn" />
           {h.streak}
           {h.streakUnit === "week" ? "w" : "d"}

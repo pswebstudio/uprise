@@ -1,6 +1,6 @@
 /**
  * Rule-based "Habit to Spend" cross-module insight (no AI needed).
- * Descriptive only — never causal (never uses "because"), never financial advice.
+ * Descriptive only, never causal (never uses "because"), never financial advice.
  */
 
 export type InsightHabit = {

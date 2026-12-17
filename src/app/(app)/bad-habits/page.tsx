@@ -20,7 +20,7 @@ export default async function BadHabitsPage() {
   };
   return (
     <div>
-      <PageHeader title="Break Bad Habits" subtitle="Understand the pattern, not just the behavior. Setbacks are data — every restart counts." />
+      <PageHeader title="Break Bad Habits" subtitle="Understand the pattern, not just the behavior. Setbacks are data: every restart counts." />
       <BadHabitsManager habits={habits} summary={summary} />
     </div>
   );

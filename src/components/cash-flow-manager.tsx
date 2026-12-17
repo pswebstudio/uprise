@@ -473,7 +473,7 @@ export function CashFlowManager({
                       return (
                         <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                           <div className="flex items-center gap-3">
-                            <span className={`chip ${isIncome ? "text-accent" : "text-warn"}`}>{item.category}</span>
+                            <span className={`chip ${isIncome ? "chip-up" : "chip-down"}`}>{item.category}</span>
                             <div>
                               <p className="text-[13px] font-medium">{item.description}</p>
                               {item.paymentMethod && <p className="text-[11.5px] text-muted">{item.paymentMethod}</p>}

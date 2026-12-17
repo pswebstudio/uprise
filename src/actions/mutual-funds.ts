@@ -110,7 +110,7 @@ export async function addMutualFundTransaction(input: unknown) {
         .where(and(eq(mutualFundTransactions.holdingId, d.holdingId), eq(mutualFundTransactions.userId, u.id)));
       let held = 0;
       for (const t of txs) { if (t.type === "buy") held += t.units; else if (t.type === "sell") held -= t.units; }
-      if (d.units > held + 1e-9) fail(`Cannot sell ${d.units} units — only ${Math.round(Math.max(0, held) * 10000) / 10000} held.`);
+      if (d.units > held + 1e-9) fail(`Cannot sell ${d.units} units, only ${Math.round(Math.max(0, held) * 10000) / 10000} held.`);
     }
 
     await db.insert(mutualFundTransactions).values({

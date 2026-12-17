@@ -158,7 +158,7 @@ export function TimelineClient({ events, today }: { events: TimelineEvent[]; tod
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="chip text-accent">{ev.category}</span>
+                        <span className="chip chip-accent">{ev.category}</span>
                         <span className="text-[12px] text-muted">{fmtDate(ev.date, { month: "short", day: "numeric", year: "numeric" })}</span>
                       </div>
                       <p className="mt-1 text-[13.5px] font-medium">{ev.title}</p>

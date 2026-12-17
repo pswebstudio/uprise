@@ -253,7 +253,7 @@ export async function addTransaction(input: unknown) {
         else if (t.type === "split" && t.splitRatio && t.splitRatio > 0) held *= t.splitRatio;
       }
       if (d.quantity > held + 1e-9) {
-        fail(`Cannot sell ${d.quantity} shares — only ${Math.max(0, Math.round(held * 10000) / 10000)} held.`);
+        fail(`Cannot sell ${d.quantity} shares, only ${Math.max(0, Math.round(held * 10000) / 10000)} held.`);
       }
     }
 
@@ -286,7 +286,7 @@ export async function deleteTransaction(txId: string) {
 
 export async function confirmStatementImport(input: unknown) {
   return guard(async (u) => {
-    // Same Pro gate as the CSV import paths — without it free users could
+    // Same Pro gate as the CSV import paths, without it free users could
     // bulk-import holdings through the statement importer.
     const access = await checkProAccess(u.id, "csv_import");
     if (!access.allowed) fail(access.reason ?? "Statement import is a Pro feature.");

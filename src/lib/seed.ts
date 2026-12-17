@@ -55,7 +55,7 @@ function atLocal(date: string, hour: number, minute: number, tz: string) {
 }
 
 /** Wipes every tracked record for a user (keeps the account and settings).
- *  Deletes ALL user-owned tables — previously investments, cash flow, decisions
+ *  Deletes ALL user-owned tables, previously investments, cash flow, decisions
  *  etc. survived a "clear all data" even though the UI claimed otherwise. */
 export async function clearUserData(userId: string) {
   await db.delete(shareHoldings).where(eq(shareHoldings.userId, userId));
